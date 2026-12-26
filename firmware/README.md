@@ -12,12 +12,12 @@ The current consolidated-repository packages are published in the GitHub Release
 | ESP32-S3FH4R2 BLE-only AP | #6 | 51994777833 | 0f8343680d9ec503b30e880251fefba2cf25cfe0 | CI success; end-to-end image delivery not confirmed |
 | ESP32-S3 SWD flasher | #23 | 51994702650 | 2d9d2797c18c29e36dd3a93949cfd23a33087eea | CI success; UART/SWD hardware operation not newly verified |
 
-The release contains ready-to-flash archives and SHA-256 checksums. The M3 package contains a combined MBR + S112 + application image starting at address 0x00000 and excludes UICR.
+The release contains ready-to-flash archives and SHA-256 checksums. The M3 package contains the Nordic S112 image (which already includes the MBR region) plus the application, starting at address 0x00000; UICR is excluded. The build verifies the separate MBR HEX matches the MBR bytes embedded in S112.
 
 ## M3 tag firmware
 
 - Target: nRF52811, Nordic S112 7.2.0, application linked at 0x19000.
-- nrf52811-m3-ble-full.bin and .hex: MBR + S112 + application; flash at 0x00000 using the SWD flasher's **Erase code flash only (UICR preserved)** option.
+- nrf52811-m3-ble-full.bin and .hex: S112 (including its MBR region) + application; flash at 0x00000 using the SWD flasher's **Erase code flash only (UICR preserved)** option.
 - nrf52811-m3-ble-app.bin and .hex: application only; not the recommended image for a blank/recovered target.
 - Separate MBR and S112 HEX files are included for inspection.
 - Build #75 from the original development repository is the last M3 firmware explicitly confirmed by the user to draw an image on physical hardware. Build #84 was a CI candidate, not hardware-confirmed. The current consolidated build is newer but must not be described as hardware-confirmed.
