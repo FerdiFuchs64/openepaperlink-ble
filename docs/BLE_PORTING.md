@@ -93,3 +93,22 @@ Build #75 is the last explicitly hardware-confirmed M3 baseline and successfully
 - Build #75 (`afdf04d35cbfb99bb69d9d0fc0f61a6fb19995f7`, Actions run `51978880436`) was flashed to the physical Newton M3; the user confirmed that it drew an image. This is the last explicitly hardware-confirmed M3 build.
 - Build #84 (`73f787400829ad8fdff9f67ba0310c34cfd542b1`, Actions run `51987562873`) adds deferred image acknowledgement and fixed recurring retries. CI succeeded; hardware validation is pending.
 - The deferred-ACK change addresses a failure signature where the AP received an immediate transfer ACK after AvailDataInfo without a block request. The candidate now delays ACK until after display refresh and acknowledges the already-drawn version at a later check-in. Treat it as unverified until tested on the physical pair.
+
+## Native OpenEPaperLink BLE commands
+
+The M3 BLE peripheral accepts the AP's native command frames in addition to the
+image-transfer frames. The first implemented command is **Set LED (command 21)**:
+the AP sends the original 12-byte `struct ledFlash` payload unchanged, the tag
+passes it to the upstream `setled()` implementation, and replies with command
+ACK 99. The pattern is then played by the original M3 LED driver during normal
+sleep intervals (`sleepForMs() -> ledSleep()`); no extra always-on CPU loop is
+needed.
+
+This keeps the existing OEPL pattern format and its three color groups,
+repeat/duration semantics and button-cancel behavior. The AP's existing
+`get_ATC_BLE_OEPL_command()` already maps `CMD_DO_LEDFLASH` to BLE command 21,
+so no AP-side protocol fork is required.
+
+This is a CI-build candidate until tested on the physical M3. Hardware
+validation should include a short green pattern, a multi-group pattern, and
+the repeat-until-button-press mode.
