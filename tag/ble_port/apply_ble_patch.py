@@ -142,6 +142,33 @@ if fast_diff_ble not in epd_driver_text:
     epd_driver_text = epd_driver_text.replace(fast_diff_anchor, fast_diff_ble, 1)
     epd_driver.write_text(epd_driver_text, encoding="utf-8")
 
+# A BWR (2bpp) compressed image needs two independent zlib streams: one for
+# the black plane and one for the red plane. Upstream ignored failure to open
+# the second stream, which could leave a red image queued for drawing with an
+# invalid decoder. Fail the draw explicitly so the deferred AP ACK is not sent,
+# and log the image geometry/plane setup for diagnosis.
+drawing_cpp = repo_root / "common" / "drawing.cpp"
+drawing_text = drawing_cpp.read_text(encoding="utf-8")
+red_stream_anchor = """                decomp[1] = new decompress;
+                decomp[1]->openFromFlash(addr, eih.size);"""
+red_stream_checked = """                decomp[1] = new decompress;
+                if (!decomp[1]->openFromFlash(addr, eih.size)) {
+                    printf("BLE DIAG: red-plane zlib stream open FAILED addr=0x%08lX size=%lu\\n",
+                           (unsigned long)addr, (unsigned long)eih.size);
+                    delete decomp[1];
+                    delete decomp[0];
+                    free(decomp);
+                    delete di;
+                    return false;
+                }
+                printf("BLE DIAG: BWR image decoder ready width=%u height=%u bpp=%u\\n",
+                       imgheader.width, imgheader.height, imgheader.bpp);"""
+if red_stream_checked not in drawing_text:
+    if red_stream_anchor not in drawing_text:
+        raise SystemExit("Could not locate second zlib stream initialization for BWR images")
+    drawing_text = drawing_text.replace(red_stream_anchor, red_stream_checked, 1)
+    drawing_cpp.write_text(drawing_text, encoding="utf-8")
+
 # Install the BLE transport and radio compatibility layer into the extracted tree.
 shutil.copy2(repo / "ble_port" / "ble_oepl.cpp", tag_fw / "src" / "ble_oepl.cpp")
 shutil.copy2(repo / "ble_port" / "ble_oepl.h", tag_fw / "include" / "ble_oepl.h")
