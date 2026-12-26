@@ -103,6 +103,7 @@ OEPL `DATATYPE_COMMAND_DATA` handler; command semantics stay in the upstream
 
 | BLE command | AP operation | M3 handling |
 |---:|---|---|
+| 9 | Set custom MAC (8-byte payload) | upstream command `0x23` |
 | 10 | Reset settings (requires payload `12 34`) | `CMD_DO_RESET_SETTINGS` |
 | 20 | Deep sleep | `CMD_DO_DEEPSLEEP` |
 | 21 | LED pattern (original 12-byte `struct ledFlash`) | `setled()` |
