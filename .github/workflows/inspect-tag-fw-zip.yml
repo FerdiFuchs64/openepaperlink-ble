@@ -1,0 +1,134 @@
+name: Build nRF52811 BLE prototype
+
+on:
+  push:
+    paths:
+      - 'source/tag/Tag_FW_nRF52811-main.zip'
+      - '.github/workflows/inspect-tag-fw-zip.yml'
+      - 'tag/ble_port/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ble-port-prototype-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout research repository
+        uses: actions/checkout@v4
+
+      - name: Extract exact tag firmware archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/tag-fw
+          unzip -q source/tag/Tag_FW_nRF52811-main.zip -d /tmp/tag-fw
+          ROOT="$(find /tmp/tag-fw -mindepth 1 -maxdepth 3 -type d -name tag_fw -print -quit)"
+          test -n "$ROOT"
+          echo "$ROOT" > firmware-root.txt
+          echo "Firmware root: $ROOT"
+
+      - name: Restore source archive submodules and dependency layout
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$(cat firmware-root.txt)"
+          REPO_ROOT="$(dirname "$ROOT")"
+          git clone --depth 1 https://github.com/OpenEPaperLink/Shared_OEPL_Definitions.git "$REPO_ROOT/shared"
+          git clone --depth 1 https://github.com/OpenEPaperLink/Shared_Tag_CPP_Libraries.git "$REPO_ROOT/common"
+          git clone --depth 1 https://github.com/pfalcon/uzlib.git "$REPO_ROOT/common/uzlib"
+          test -s "$REPO_ROOT/shared/oepl-proto.h"
+          test -s "$REPO_ROOT/common/oepl-protocol.cpp"
+          test -s "$REPO_ROOT/common/uzlib/src/uzlib.h"
+
+      - name: Download official Nordic nRF5 SDK 17.1.1 and extract S112 v7.2.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://files.nordicsemi.com/artifactory/nRF5-SDK/external/nRF5_SDK_v17.x.x/nRF5_SDK_17.1.1_8173c8a.zip"
+          curl -fL --retry 3 --retry-delay 2 "$URL" -o /tmp/nrf5sdk.zip
+          unzip -q /tmp/nrf5sdk.zip 'components/softdevice/s112/*' 'components/softdevice/mbr/*' -d /tmp/nrf5sdk
+          test -s /tmp/nrf5sdk/components/softdevice/s112/hex/s112_nrf52_7.2.0_softdevice.hex
+          test -s /tmp/nrf5sdk/components/softdevice/s112/headers/ble_gap.h
+          test -s /tmp/nrf5sdk/components/softdevice/mbr/hex/mbr_nrf52_2.4.1_mbr.hex
+
+      - name: Apply BLE transport and S112 memory layout
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$(cat firmware-root.txt)"
+          python3 "$GITHUB_WORKSPACE/tag/ble_port/apply_ble_patch.py" "$ROOT" "/tmp/nrf5sdk/components/softdevice/s112"
+
+      - name: Install PlatformIO and HEX conversion dependency
+        run: |
+          python3 -m venv /tmp/pio-venv
+          /tmp/pio-venv/bin/pip install --upgrade pip platformio intelhex
+
+      - name: Build BLE-only nRF52811 application
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="/tmp/pio-venv/bin:$PATH"
+          ROOT="$(cat firmware-root.txt)"
+          pio run --project-dir "$ROOT" -e Newton_M3_BLE
+          ELF="$ROOT/.pio/build/Newton_M3_BLE/firmware.elf"
+          HEX="$ROOT/.pio/build/Newton_M3_BLE/firmware.hex"
+          SIZE_BIN="$(find "$ROOT" "$HOME" -name arm-none-eabi-size -print -quit 2>/dev/null || true)"
+          test -n "$SIZE_BIN"
+          TOOLCHAIN="$(dirname "$SIZE_BIN")"
+          "$SIZE_BIN" "$ELF"
+          readelf -S "$ELF" | grep -E 'text|data|bss|heap|stack'
+          "$TOOLCHAIN/arm-none-eabi-nm" -g "$ELF" | grep -Eq ' T SWI2_EGU2_IRQHandler$'
+          "$TOOLCHAIN/arm-none-eabi-objcopy" -O binary "$ELF" "$GITHUB_WORKSPACE/nrf52811-m3-ble-app.bin"
+          cp "$HEX" "$GITHUB_WORKSPACE/nrf52811-m3-ble-app.hex"
+          /tmp/pio-venv/bin/python - <<'PY'
+          from intelhex import IntelHex
+          parts = [
+              "/tmp/nrf5sdk/components/softdevice/s112/hex/s112_nrf52_7.2.0_softdevice.hex",
+              "nrf52811-m3-ble-app.hex",
+          ]
+          merged = IntelHex()
+          for part in parts:
+              merged.merge(IntelHex(part), overlap="error")
+          merged.write_hex_file("nrf52811-m3-ble-full.hex")
+          merged.tobinfile("nrf52811-m3-ble-full.bin", pad=0xFF)
+          print("Merged MBR + S112 + application:")
+          print("  address range: 0x%05X..0x%05X" % (merged.minaddr(), merged.maxaddr()))
+          print("  application binary: %d bytes" % __import__("os").path.getsize("nrf52811-m3-ble-app.bin"))
+          print("  full raw image: %d bytes (UICR excluded)" % __import__("os").path.getsize("nrf52811-m3-ble-full.bin"))
+          PY
+
+      - name: Export shared protocol source for audit
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/source-audit"
+          cp /tmp/tag-fw/Tag_FW_nRF52811-main/common/oepl-protocol.cpp "$GITHUB_WORKSPACE/source-audit/oepl-protocol.cpp"
+          cp /tmp/tag-fw/Tag_FW_nRF52811-main/shared/oepl-proto.h "$GITHUB_WORKSPACE/source-audit/oepl-proto.h"
+          cp /tmp/tag-fw/Tag_FW_nRF52811-main/tag_fw/src/main.cpp "$GITHUB_WORKSPACE/source-audit/main.cpp"
+          cp /tmp/tag-fw/Tag_FW_nRF52811-main/tag_fw/src/powermgt.cpp "$GITHUB_WORKSPACE/source-audit/powermgt.cpp"
+
+      - name: Upload BLE firmware and build evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nrf52811-m3-ble-s112-build
+          path: |
+            nrf52811-m3-ble-app.bin
+            nrf52811-m3-ble-app.hex
+            nrf52811-m3-ble-full.hex
+            nrf52811-m3-ble-full.bin
+            /tmp/nrf5sdk/components/softdevice/s112/hex/s112_nrf52_7.2.0_softdevice.hex
+            /tmp/nrf5sdk/components/softdevice/mbr/hex/mbr_nrf52_2.4.1_mbr.hex
+            source-audit/*
+            /tmp/tag-fw/Tag_FW_nRF52811-main/tag_fw/.pio/build/Newton_M3_BLE/**
+          if-no-files-found: warn
+          include-hidden-files: true
+          retention-days: 14
