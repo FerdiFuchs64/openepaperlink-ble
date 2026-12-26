@@ -103,14 +103,13 @@ OEPL `DATATYPE_COMMAND_DATA` handler; command semantics stay in the upstream
 
 | BLE command | AP operation | M3 handling |
 |---:|---|---|
-| 9 | Set custom MAC (8-byte payload) | upstream command `0x23` |
 | 10 | Reset settings (requires payload `12 34`) | `CMD_DO_RESET_SETTINGS` |
 | 20 | Deep sleep | `CMD_DO_DEEPSLEEP` |
 | 21 | LED pattern (original 12-byte `struct ledFlash`) | `setled()` |
 | 23 | Reboot | `CMD_DO_REBOOT` |
 | 100 | Original `AvailDataInfo` frame | Shared OEPL data/command handler |
 
-The tag replies through the BLE transfer-ACK frame (command 199). The AP's
+The tag replies through the BLE transfer-ACK frame (command 199). Custom-MAC command 9 is deliberately not mapped: the pinned upstream M3 `executeCommand()` has no implementation for argument `0x23`, so acknowledging it as if it were supported would be misleading. The AP's
 command state accepts the notification as command delivery confirmation. For
 LED patterns, the original M3 driver runs the three color groups, repeat and
 duration rules, and button-cancel behavior during normal sleep intervals
