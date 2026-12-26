@@ -161,11 +161,7 @@ if flash_open_checked not in compression_text:
     if flash_open_anchor not in compression_text:
         raise SystemExit("Could not locate openFromFlash allocation setup")
     compression_text = compression_text.replace(flash_open_anchor, flash_open_checked, 1)
-dict_anchor = """    if (!this->dictionary) this->dictionary = (uint8_t *)malloc(window);
-    if (!this->dictionary) {
-        printf("BLE DIAG: zlib dictionary allocation FAILED bytes=%u\n", window);
-        return false;
-    }
+dict_anchor = """    if (!this->dictionary) printf("FS: window malloc failed\\n");
 
     uzlib_uncompress_init(this->ctx, this->dictionary, window);"""
 dict_checked = """    if (!this->dictionary) this->dictionary = (uint8_t *)malloc(window);
@@ -177,7 +173,7 @@ dict_checked = """    if (!this->dictionary) this->dictionary = (uint8_t *)mallo
     uzlib_uncompress_init(this->ctx, this->dictionary, window);"""
 if dict_checked not in compression_text:
     if dict_anchor not in compression_text:
-        raise SystemExit("Could not locate zlib dictionary allocation check")
+        raise SystemExit("Could not locate upstream zlib dictionary allocation line")
     compression_text = compression_text.replace(dict_anchor, dict_checked, 1)
 compression_cpp.write_text(compression_text, encoding="utf-8")
 
