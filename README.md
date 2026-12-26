@@ -41,7 +41,7 @@ The FH4R2 is not the N16R8: do not use a 16 MB / 8 MB Octal-SPI configuration or
 ### Download ready-to-flash firmware
 
 Use the permanent [Current firmware packages – 2026-12-26](https://github.com/FerdiFuchs64/openepaperlink-ble/releases/tag/firmware-current-2026-12-26) release. It contains:
-- m3-current.zip: combined MBR + S112 + application image, app-only images and Nordic component HEX files.
+- m3-current.zip: combined S112 + application image (the S112 HEX already contains the MBR region), app-only images and Nordic component HEX files.
 - ap-fh4r2-current.zip: bootloader, partition table, AP firmware and LittleFS image.
 - swd-flasher-current.zip: bootloader, partition table, SWD flasher firmware and SPIFFS UI.
 - SHA256SUMS.txt: checksums for the release packages.
@@ -83,7 +83,7 @@ The validated flat flash package is written to ap/fh4r2/build-output/.
 
 The M3 build checks out the pinned tag source and dependencies, downloads Nordic nRF5 SDK 17.1.1 (S112 7.2.0), applies the BLE port and builds the Newton_M3_BLE PlatformIO environment.
 
-The recommended reproducible route is GitHub Actions → Build nRF52811 BLE prototype → Run workflow. The combined image contains MBR + S112 + application, starts at 0x00000 and excludes UICR. The build workflow verifies that the combined HEX starts at address zero.
+The recommended reproducible route is GitHub Actions → Build nRF52811 BLE prototype → Run workflow. The combined image contains S112 (including its MBR region) + application, starts at 0x00000 and excludes UICR. The build workflow verifies that the combined HEX starts at address zero.
 
 ### Build the ESP32-S3 SWD flasher
 
