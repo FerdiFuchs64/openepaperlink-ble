@@ -175,6 +175,30 @@ if dict_checked not in compression_text:
     if dict_anchor not in compression_text:
         raise SystemExit("Could not locate upstream zlib dictionary allocation line")
     compression_text = compression_text.replace(dict_anchor, dict_checked, 1)
+setup_context_anchor = """void decompress::setupContext() {
+    if (!this->ctx) this->ctx = new struct uzlib_uncomp;
+    if (!this->compBuffer) this->compBuffer = (uint8_t *)malloc(ZLIB_CACHE_SIZE);
+    this->ctx->source = this->compBuffer;
+    this->ctx->source_limit = this->compBuffer + ZLIB_CACHE_SIZE;
+    compressedPos = 0;
+    decompressedPos = 0;
+}"""
+setup_context_checked = """void decompress::setupContext() {
+    if (!this->ctx) this->ctx = new struct uzlib_uncomp;
+    if (!this->compBuffer) this->compBuffer = (uint8_t *)malloc(ZLIB_CACHE_SIZE);
+    if (!this->ctx || !this->compBuffer) {
+        printf("BLE DIAG: zlib setup allocation FAILED\\n");
+        return;
+    }
+    this->ctx->source = this->compBuffer;
+    this->ctx->source_limit = this->compBuffer + ZLIB_CACHE_SIZE;
+    compressedPos = 0;
+    decompressedPos = 0;
+}"""
+if setup_context_checked not in compression_text:
+    if setup_context_anchor not in compression_text:
+        raise SystemExit("Could not locate zlib setupContext allocation path")
+    compression_text = compression_text.replace(setup_context_anchor, setup_context_checked, 1)
 compression_cpp.write_text(compression_text, encoding="utf-8")
 
 # A BWR (2bpp) compressed image needs two independent zlib streams: one for
