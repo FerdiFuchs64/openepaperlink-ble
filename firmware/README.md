@@ -1,61 +1,39 @@
 # Firmware inventory
 
-All binaries in the original development repository were produced by GitHub Actions. This migration records the exact source commits and run/artifact IDs so the builds can be reproduced. A green CI result is a compile/package result, not a hardware test.
+This repository tracks reproducible source builds and separately labels hardware validation. A successful GitHub Actions run confirms compilation/package creation only; it does not prove that a firmware image works on a physical tag or AP.
+
+## Current permanent packages
+
+The current consolidated-repository packages are published in the GitHub Release **Current firmware packages – 2026-12-26**.
+
+| Target | Build | Actions run | Source commit | Validation |
+|---|---:|---:|---|---|
+| Newton M3 BLE tag | #5 (rebuild with MBR included) | created by this commit | current main | CI build; hardware validation pending |
+| ESP32-S3FH4R2 BLE-only AP | #6 | 51994777833 | 0f8343680d9ec503b30e880251fefba2cf25cfe0 | CI success; end-to-end image delivery not confirmed |
+| ESP32-S3 SWD flasher | #23 | 51994702650 | 2d9d2797c18c29e36dd3a93949cfd23a33087eea | CI success; UART/SWD hardware operation not newly verified |
+
+The release contains ready-to-flash archives and SHA-256 checksums. The M3 package contains a combined MBR + S112 + application image starting at address 0x00000 and excludes UICR.
 
 ## M3 tag firmware
 
-| Build | Source commit | Actions run | Artifact ID | Status |
-|---:|---|---:|---:|---|
-| #75 | afdf04d35cbfb99bb69d9d0fc0f61a6fb19995f7 | 51978880436 | 17923064333 | **Hardware-confirmed image draw** |
-| #84 | 73f787400829ad8fdff9f67ba0310c34cfd542b1 | 51987562873 | 17927303583 | CI success; newer retry/deferred-ACK candidate, hardware test pending |
-
-Build #75 is the last tag build explicitly confirmed to draw an image on the physical M3. Its combined image SHA-256 was not recorded in the migration data; do not invent one.
-
-Build #84 adds:
-- fixed recurring check-in cadence after missed AP windows;
-- diagnostics for incoming and already displayed image versions;
-- defers the AP transfer ACK until the image has been drawn;
-- sends the deferred ACK at the next check-in for the already displayed version.
-
-M3 target: nRF52811, Nordic S112 7.2.0, application linked at 0x19000; combined image includes MBR + S112 + application and excludes UICR. Earlier reference build #57 had application size 47,440 bytes and full raw image 149,840 bytes; the exact size changed in later builds, so use the actual file size from the selected build.
+- Target: nRF52811, Nordic S112 7.2.0, application linked at 0x19000.
+- nrf52811-m3-ble-full.bin and .hex: MBR + S112 + application; flash at 0x00000 using the SWD flasher's **Erase code flash only (UICR preserved)** option.
+- nrf52811-m3-ble-app.bin and .hex: application only; not the recommended image for a blank/recovered target.
+- Separate MBR and S112 HEX files are included for inspection.
+- Build #75 from the original development repository is the last M3 firmware explicitly confirmed by the user to draw an image on physical hardware. Build #84 was a CI candidate, not hardware-confirmed. The current consolidated build is newer but must not be described as hardware-confirmed.
 
 ## ESP32-S3FH4R2 BLE-only AP
 
-| Build | Source commit | Actions run | Artifact ID | Status |
-|---:|---|---:|---:|---|
-| #14 | f0425171c5116df47b85b347e14faf4cdaf916e5 | 51963392088 | 17918011663 | CI success; early validated package |
-| #21 | 60e3b1a5962577fd8f51ecc17e7ee648018b7554 | 51987686756 | 17926424703 | Latest CI success; hardware image delivery not confirmed |
-
-Build #21 contains bootloader.bin, partitions.bin, firmware.bin, littlefs.bin, manifest.json, flash_args.txt and flash_command.txt. The AP target is 4 MB QSPI flash + 2 MB QSPI PSRAM. Firmware image and LittleFS fit the checked partition layout. The 5-second deferred-ACK reconnect is included.
+The AP package contains bootloader.bin, partitions.bin, firmware.bin, littlefs.bin, manifest.json, flash_args.txt and flash_command.txt. Flash using the offsets in docs/hardware-and-flashing.md. Build #6 passed CI; that is not proof of reliable M3 image delivery.
 
 ## ESP32-S3 SWD flasher
 
-| Build | Source commit | Actions run | Artifact ID | Status |
-|---:|---|---:|---:|---|
-| #9 | f46a86d047a629b50f56ff2d5f67c0d3bc58144f | 51988961012 | 17928255816 | CI success; UART RX GPIO3, 115200 baud |
+The SWD package contains bootloader.bin, partitions.bin, firmware.bin and spiffs.bin. It is built for the ESP32-S3 FH4R2 4 MB flash configuration despite the historical PlatformIO environment name. Flash offsets are documented in docs/hardware-and-flashing.md.
 
-The unbuilt SWD source archive was separately exported by run 51988897914, artifact 17927393637. The actual source tree is also committed under flasher/ESP32_nRF52_SWD/.
+## Known hardware issue under investigation
 
-## Rebuilding from this repository
+A red-containing image can currently cause the M3 to perform no visible refresh, while the AP reports no transfer error. This is not yet diagnosed. The BLE link can complete without the M3 successfully drawing the image, so AP success alone is not proof of display success. Treat the current M3 package as a diagnostic candidate; keep the known-good Build #75 package available for recovery/comparison.
 
-Use **Actions → Run workflow**:
-- **Build nRF52811 BLE prototype** — produces the M3 app and combined MBR + S112 + app images.
-- **BLE-only AP FH4R2 build** — produces the AP four-file flash package and manifest.
-- **Build ESP32-S3 SWD flasher** — produces the SWD flasher image.
+## Rebuilding
 
-Actions artifacts are temporary and expire according to each workflow's retention policy. The source and build instructions in this repository are the durable record. For long-term preservation of a particular binary, download the artifact and attach it to a GitHub Release with its source commit and hardware-validation status.
-
-
-## Permanent binary archive
-
-The historical firmware packages are preserved in the GitHub Release [Firmware baseline – 2026-12-26](https://github.com/FerdiFuchs64/openepaperlink-ble/releases/tag/firmware-baseline-2026-12-26). Unlike Actions artifacts, these release assets do not expire automatically.
-
-| Release asset | Contents |
-|---|---|
-| m3-build-75-hardware-confirmed.zip | Combined MBR + S112 + app BIN/HEX and app-only files for the last M3 build explicitly confirmed to draw an image |
-| m3-build-84-ci-candidate.zip | Newer M3 retry/deferred-ACK candidate; CI build only, not hardware-confirmed |
-| ap-fh4r2-build-21-ci.zip | FH4R2 AP firmware, bootloader, partition table, LittleFS and manifest |
-| swd-flasher-build-9.zip | Built ESP32-S3 SWD flasher firmware |
-| swd-flasher-source-unbuilt.zip | Complete unbuilt SWD flasher source archive |
-
-The full unbuilt source for the M3 and AP lives in the pinned source submodules and port scripts; the unbuilt SWD source is committed under flasher/ESP32_nRF52_SWD and mirrored in the release.
+Use Actions → Build nRF52811 BLE prototype, BLE-only AP FH4R2 build, or Build ESP32-S3 SWD flasher. Actions artifacts expire; the tagged GitHub Release is the permanent binary archive. Source dependencies are pinned in .gitmodules.
