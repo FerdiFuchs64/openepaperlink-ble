@@ -42,7 +42,15 @@ Datatype 0x30 is an image payload type, not a no-update marker. The tag patch in
 
 The Newton M3 uses two framebuffer planes (black/white and red). The upstream SSD controller fast-diff path reads the old red plane back from controller RAM and attempts a partial update only when red pixels are unchanged. A red-plane change must fall back to a complete two-plane refresh.
 
-The BLE build now disables this fast-diff optimization for the M3 BWR driver and always writes both complete planes with the full-refresh waveform. This is a conservative compatibility workaround: it is slower and uses more energy per update, but avoids the red-change partial-update path. The normal upstream fast-diff behavior remains unchanged in non-BLE builds.
+The BLE build disables this fast-diff optimization, forcing the normal full-frame path. In addition, the BLE patch now checks that the second zlib decoder for the red plane actually opens. Upstream previously ignored this return value; if the decoder failed, drawing could continue with an invalid red-plane stream. A failed red-plane decoder now aborts the draw, which intentionally prevents the deferred AP ACK and leaves the image queued for retry. The normal upstream behavior remains unchanged in non-BLE builds.
+
+The UART log should also contain:
+
+~~~text
+BLE DIAG: BWR image decoder ready width=384 height=168 bpp=2
+~~~
+
+If it instead reports `red-plane zlib stream open FAILED`, the failure is in opening the second decompression stream, before the panel refresh.
 
 The UART log should contain:
 
