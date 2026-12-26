@@ -71,3 +71,21 @@ This confirms that the BLE build took the full-refresh path; it does not by itse
 - Do not use the generic 16 MB / 8 MB Octal-SPI BLE_ONLY_AP environment.
 - Read the FH4R2 memory diagnostics line at boot.
 - The filesystem image is expected to fill the LittleFS partition exactly; the validator checks this.
+
+### M3 LED command is acknowledged but no LED flashes
+
+The AP sends LED patterns as BLE command 21 with the original 12-byte
+`struct ledFlash` payload. The M3 should log:
+
+```
+OEPL BLE: LED pattern command received
+```
+
+The tag acknowledges the command with BLE command 99. The upstream M3 driver
+plays the pattern during normal sleep intervals; a short requested sleep
+(under two seconds) is intentionally not used for flashing. Check that the
+pattern has `mode = 1`, at least one nonzero flash count, and a nonzero RGB332
+color. A button press cancels a repeating pattern by design.
+
+The BLE command path is new and requires physical M3 validation; an AP-side
+acknowledgement alone does not prove that the LED emitted light.
