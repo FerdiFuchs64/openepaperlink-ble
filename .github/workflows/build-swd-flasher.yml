@@ -32,7 +32,7 @@ jobs:
         run: |
           set -euo pipefail
           export PATH="/tmp/pio-venv/bin:$PATH"
-          PROJECT="$GITHUB_WORKSPACE/ESP32_nRF52_SWD"
+          PROJECT="$GITHUB_WORKSPACE/flasher/ESP32_nRF52_SWD"
           pio run --project-dir "$PROJECT" -e ESP32-S3_16MB_8R_nRF52_SWD
           pio run --project-dir "$PROJECT" -e ESP32-S3_16MB_8R_nRF52_SWD -t buildfs
           BUILD="$PROJECT/.pio/build/ESP32-S3_16MB_8R_nRF52_SWD"
