@@ -237,15 +237,36 @@ compression_cpp.write_text(compression_text, encoding="utf-8")
 # and log the image geometry/plane setup for diagnosis.
 drawing_cpp = repo_root / "common" / "drawing.cpp"
 drawing_text = drawing_cpp.read_text(encoding="utf-8")
+decoder_alloc_anchor = """            decompress **decomp = (decompress **)calloc(sizeof(decompress *) * 2, 1);
+            decomp[0] = new decompress;"""
+decoder_alloc_checked = """            decompress **decomp = (decompress **)calloc(sizeof(decompress *) * 2, 1);
+            if (!decomp) {
+                printf("BLE DIAG: BWR decoder pointer allocation FAILED\\n");
+                delete di;
+                return false;
+            }
+            decomp[0] = new decompress;
+            if (!decomp[0]) {
+                printf("BLE DIAG: black-plane decoder allocation FAILED\\n");
+                free(decomp);
+                delete di;
+                return false;
+            }"""
+if decoder_alloc_checked not in drawing_text:
+    if decoder_alloc_anchor not in drawing_text:
+        raise SystemExit("Could not locate BWR decoder allocation")
+    drawing_text = drawing_text.replace(decoder_alloc_anchor, decoder_alloc_checked, 1)
+
 red_stream_anchor = """                decomp[1] = new decompress;
                 decomp[1]->openFromFlash(addr, eih.size);"""
 red_stream_checked = """                decomp[1] = new decompress;
-                if (!decomp[1]->openFromFlash(addr, eih.size)) {
+                if (!decomp[1] || !decomp[1]->openFromFlash(addr, eih.size)) {
                     printf("BLE DIAG: red-plane zlib stream open FAILED addr=0x%08lX size=%lu\\n",
                            (unsigned long)addr, (unsigned long)eih.size);
-                    delete decomp[1];
+                    if (decomp[1]) delete decomp[1];
                     delete decomp[0];
                     free(decomp);
+                    di->cleanUp = false;  // decoder memory was released explicitly above
                     delete di;
                     return false;
                 }
