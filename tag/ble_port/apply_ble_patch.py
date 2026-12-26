@@ -242,6 +242,7 @@ decoder_alloc_anchor = """            decompress **decomp = (decompress **)callo
 decoder_alloc_checked = """            decompress **decomp = (decompress **)calloc(sizeof(decompress *) * 2, 1);
             if (!decomp) {
                 printf("BLE DIAG: BWR decoder pointer allocation FAILED\\n");
+                di->cleanUp = false;
                 delete di;
                 return false;
             }
@@ -249,6 +250,7 @@ decoder_alloc_checked = """            decompress **decomp = (decompress **)call
             if (!decomp[0]) {
                 printf("BLE DIAG: black-plane decoder allocation FAILED\\n");
                 free(decomp);
+                di->cleanUp = false;
                 delete di;
                 return false;
             }"""
