@@ -259,6 +259,27 @@ if decoder_alloc_checked not in drawing_text:
         raise SystemExit("Could not locate BWR decoder allocation")
     drawing_text = drawing_text.replace(decoder_alloc_anchor, decoder_alloc_checked, 1)
 
+black_stream_anchor = """            if (!decomp[0]->openFromFlash(addr, eih.size)) {
+                printf("DRAW: failed to open\\n");
+                delete di;
+                delete decomp[0];
+                free(decomp);
+                return false;
+            }"""
+black_stream_checked = """            if (!decomp[0]->openFromFlash(addr, eih.size)) {
+                printf("BLE DIAG: black-plane zlib stream open FAILED addr=0x%08lX size=%lu\\n",
+                       (unsigned long)addr, (unsigned long)eih.size);
+                di->cleanUp = false;  // no draw buffer has been attached yet
+                delete di;
+                delete decomp[0];
+                free(decomp);
+                return false;
+            }"""
+if black_stream_checked not in drawing_text:
+    if black_stream_anchor not in drawing_text:
+        raise SystemExit("Could not locate black-plane zlib stream failure path")
+    drawing_text = drawing_text.replace(black_stream_anchor, black_stream_checked, 1)
+
 red_stream_anchor = """                decomp[1] = new decompress;
                 decomp[1]->openFromFlash(addr, eih.size);"""
 red_stream_checked = """                decomp[1] = new decompress;
