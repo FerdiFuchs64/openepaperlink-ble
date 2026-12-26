@@ -12,6 +12,7 @@
 
 #include "ble_oepl.h"
 #include "hal.h"
+#include "../hal/Newton_M3_nRF52811/led.h"
 
 // Nordic's SoftDevice NVIC wrapper keeps a shadow of application IRQ state.
 extern "C" {
@@ -38,6 +39,8 @@ constexpr uint16_t kAdvInterval = 160;  // 100 ms
 constexpr uint32_t kAdvWindowMs = 15000;
 constexpr uint32_t kInfoWaitMs = 20000;
 constexpr uint32_t kNotifyWaitMs = 1500;
+constexpr uint8_t kBleCmdSetLed = 21;
+constexpr uint8_t kBleCmdAckCommand = 99;
 constexpr uint8_t kBleCmdAvailData = 100;
 constexpr uint8_t kBleCmdBlockData = 101;
 constexpr uint8_t kBleCmdErrorPart = 196;
@@ -60,6 +63,9 @@ bool advertisingSetConfigured = false;
 volatile bool connected = false;
 volatile bool notificationsEnabled = false;
 volatile bool availDataReady = false;
+volatile bool ledCommandReady = false;
+uint64_t ledCommandPartA = 0;
+uint32_t ledCommandPartB = 0;
 volatile bool blockPacketReady = false;
 volatile bool blockPacketOverflow = false;
 volatile uint8_t txCompleteCount = 0;
@@ -93,6 +99,15 @@ static void handleWrite(const ble_gatts_evt_write_t *writeEvent) {
     const uint8_t *data = writeEvent->data;
     if (data[0] != 0) return;
     const uint8_t command = data[1];
+
+    // Native OEPL LED command 21 carries the 12-byte struct ledFlash payload.
+    // The AP stores its first eight bytes in dataVer and the remaining four in dataSize.
+    if (command == kBleCmdSetLed && writeEvent->len == 14) {
+        memcpy(&ledCommandPartA, data + 2, sizeof(ledCommandPartA));
+        memcpy(&ledCommandPartB, data + 10, sizeof(ledCommandPartB));
+        ledCommandReady = true;
+        return;
+    }
 
     if (command == kBleCmdAvailData && writeEvent->len == sizeof(AvailDataInfo) + 2) {
         const uint8_t *payload = data + 2;
@@ -485,6 +500,7 @@ static void endBleSession() {
     connected = false;
     notificationsEnabled = false;
     availDataReady = false;
+    ledCommandReady = false;
     blockPacketReady = false;
     blockPacketOverflow = false;
     txCompleteCount = 0;
@@ -573,9 +589,28 @@ struct AvailDataInfo *bleOeplGetAvailDataInfo() {
     Serial.println("OEPL BLE AP connected");
 
     const uint32_t connectedAt = millis();
-    while (connected && !availDataReady &&
+    while (connected && !availDataReady && !ledCommandReady &&
            (uint32_t)(millis() - connectedAt) < kInfoWaitMs) {
         delay(1);
+    }
+    if (connected && ledCommandReady) {
+        const uint64_t partA = ledCommandPartA;
+        const uint32_t partB = ledCommandPartB;
+        ledCommandReady = false;
+        setled(partA, partB);
+        Serial.println("OEPL BLE: LED pattern command received");
+
+        const uint8_t ackFrame[2] = {0, kBleCmdAckCommand};
+        sendNotification(ackFrame, sizeof(ackFrame));
+        const uint32_t ackStarted = millis();
+        while (connected && (uint32_t)(millis() - ackStarted) < 300) delay(1);
+        stopSoftdevice();
+
+        // A command-only check-in is equivalent to a normal no-update response.
+        static AvailDataInfo noUpdate = {};
+        noUpdate = {};
+        noUpdate.dataType = DATATYPE_NOUPDATE;
+        return &noUpdate;
     }
     if (!connected || !availDataReady) {
         Serial.println("OEPL BLE: AvailDataInfo timeout");
