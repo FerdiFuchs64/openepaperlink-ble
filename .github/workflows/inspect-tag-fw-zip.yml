@@ -36,14 +36,12 @@ jobs:
           echo "$ROOT" > firmware-root.txt
           echo "Firmware root: $ROOT"
 
-      - name: Restore pinned uzlib dependency
+      - name: Verify pinned OEPL submodule dependencies
         shell: bash
         run: |
           set -euo pipefail
           ROOT="$(cat firmware-root.txt)"
           REPO_ROOT="$(dirname "$ROOT")"
-          git clone https://github.com/pfalcon/uzlib.git "$REPO_ROOT/common/uzlib"
-          git -C "$REPO_ROOT/common/uzlib" checkout 6d60d651a4499a64f2e5b21b4cc08d98cb84b5c1
           test -s "$REPO_ROOT/shared/oepl-proto.h"
           test -s "$REPO_ROOT/common/oepl-protocol.cpp"
           test -s "$REPO_ROOT/common/uzlib/src/uzlib.h"
