@@ -78,10 +78,10 @@ The AP sends LED patterns as BLE command 21 with the original 12-byte
 `struct ledFlash` payload. The M3 should log:
 
 ```
-OEPL BLE: LED pattern command received
+OEPL BLE: AvailDataInfo received (DATATYPE_COMMAND_DATA)
 ```
 
-The tag acknowledges the command with BLE command 99. The upstream M3 driver
+The shared OEPL handler acknowledges it with BLE command 199. The upstream M3 driver
 plays the pattern during normal sleep intervals; a short requested sleep
 (under two seconds) is intentionally not used for flashing. Check that the
 pattern has `mode = 1`, at least one nonzero flash count, and a nonzero RGB332
