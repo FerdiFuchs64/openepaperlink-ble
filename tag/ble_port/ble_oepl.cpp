@@ -39,6 +39,7 @@ constexpr uint16_t kAdvInterval = 160;  // 100 ms
 constexpr uint32_t kAdvWindowMs = 15000;
 constexpr uint32_t kInfoWaitMs = 20000;
 constexpr uint32_t kNotifyWaitMs = 1500;
+constexpr uint8_t kBleCmdSetCustomMac = 9;
 constexpr uint8_t kBleCmdResetToDefault = 10;
 constexpr uint8_t kBleCmdDeepSleep = 20;
 constexpr uint8_t kBleCmdSetLed = 21;
@@ -125,7 +126,11 @@ static void handleWrite(const ble_gatts_evt_write_t *writeEvent) {
     }
 
     // These IDs and payloads match OpenEPaperLink_AP's get_ATC_BLE_OEPL_command().
-    // The shared OEPL command handler performs reboot, deep sleep and settings reset.
+    // The shared OEPL command handler performs the corresponding native operation.
+    if (command == kBleCmdSetCustomMac && writeEvent->len == 10) {
+        queueOeplCommand(0x23, data + 2, 8);
+        return;
+    }
     if (command == kBleCmdReboot && writeEvent->len == 2) {
         queueOeplCommand(CMD_DO_REBOOT, nullptr, 0);
         return;
