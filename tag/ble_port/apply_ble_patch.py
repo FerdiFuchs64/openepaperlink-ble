@@ -119,6 +119,29 @@ if setup_anchor not in eeprom_spi_text:
     raise SystemExit("Could not locate SPI1 re-enable path")
 eeprom_spi.write_text(eeprom_spi_text.replace(setup_anchor, setup_diag, 1), encoding="utf-8")
 
+# The M3 BWR fast-diff path reads the previous red framebuffer from the
+# controller RAM and only falls back to a full refresh after it detects a red
+# pixel change. Keep that optimization out of the BLE profile: always send both
+# complete planes and use the panel's full-refresh waveform. This costs time and
+# energy, but avoids leaving a partially written controller framebuffer when a
+# red-plane change is detected during a fast update.
+epd_driver = tag_fw / "src" / "epd_driver" / "unissd.cpp"
+epd_driver_text = epd_driver.read_text(encoding="utf-8")
+fast_diff_anchor = """void epdPrepareDiff(uint8_t lut) {
+    if (lut == EPD_LUT_DEFAULT || shownAddr == 0xFFFFFFFF) return;"""
+fast_diff_ble = """void epdPrepareDiff(uint8_t lut) {
+#ifdef BLE_OEPL
+    (void)lut;
+    printf("BLE DIAG: M3 BWR fast diff disabled; use full two-plane refresh\\n");
+    return;
+#endif
+    if (lut == EPD_LUT_DEFAULT || shownAddr == 0xFFFFFFFF) return;"""
+if fast_diff_ble not in epd_driver_text:
+    if fast_diff_anchor not in epd_driver_text:
+        raise SystemExit("Could not locate M3 BWR fast-diff entry point in unissd.cpp")
+    epd_driver_text = epd_driver_text.replace(fast_diff_anchor, fast_diff_ble, 1)
+    epd_driver.write_text(epd_driver_text, encoding="utf-8")
+
 # Install the BLE transport and radio compatibility layer into the extracted tree.
 shutil.copy2(repo / "ble_port" / "ble_oepl.cpp", tag_fw / "src" / "ble_oepl.cpp")
 shutil.copy2(repo / "ble_port" / "ble_oepl.h", tag_fw / "include" / "ble_oepl.h")
