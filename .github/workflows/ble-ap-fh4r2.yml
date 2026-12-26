@@ -1,0 +1,58 @@
+name: BLE-only AP FH4R2 build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - ".gitmodules"
+      - "ap/fh4r2/prepare_build.py"
+      - "ap/fh4r2/validate_build.py"
+      - "ap/fh4r2/partitions_4mb.csv"
+      - ".github/workflows/ble-ap-fh4r2.yml"
+
+concurrency:
+  group: fh4r2-ble-ap-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout with upstream AP source
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PlatformIO
+        run: python -m pip install --upgrade platformio
+
+      - name: Add FH4R2 build environment
+        run: python ap/fh4r2/prepare_build.py
+
+      - name: Build AP firmware
+        working-directory: OpenEPaperLink_AP/ESP32_AP-Flasher
+        run: pio run -e BLE_ONLY_AP_FH4R2
+
+      - name: Build LittleFS image
+        working-directory: OpenEPaperLink_AP/ESP32_AP-Flasher
+        run: pio run -e BLE_ONLY_AP_FH4R2 -t buildfs
+
+      - name: Validate partition fit and generate flash package
+        run: python ap/fh4r2/validate_build.py
+
+      - name: Upload flat firmware package and manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: oepl-ble-ap-esp32-s3-fh4r2
+          if-no-files-found: error
+          path: ap/fh4r2/build-output/*
