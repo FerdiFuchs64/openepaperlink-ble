@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Prepare the upstream OpenEPaperLink checkout for an ESP32-S3FH4R2 build.
 
+Repository note: the AP source is pinned by the root OpenEPaperLink_AP submodule.
+
 This edits only the checked-out submodule worktree; it does not modify upstream
 or commit changes inside the submodule.
 """
