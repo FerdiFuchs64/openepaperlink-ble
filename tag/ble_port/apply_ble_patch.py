@@ -142,6 +142,42 @@ if fast_diff_ble not in epd_driver_text:
     epd_driver_text = epd_driver_text.replace(fast_diff_anchor, fast_diff_ble, 1)
     epd_driver.write_text(epd_driver_text, encoding="utf-8")
 
+# Harden the shared decompressor's allocation path. BWR images keep two
+# decompression contexts alive at once; a failed cache/dictionary allocation
+# must be reported as a failed open instead of dereferencing a null buffer.
+compression_cpp = repo_root / "common" / "compression.cpp"
+compression_text = compression_cpp.read_text(encoding="utf-8")
+flash_open_anchor = """bool decompress::openFromFlash(uint32_t eepBase, uint32_t cSize) {
+    this->setupContext();
+    this->ctx->source_read_cb = decompCallback;"""
+flash_open_checked = """bool decompress::openFromFlash(uint32_t eepBase, uint32_t cSize) {
+    this->setupContext();
+    if (!this->ctx || !this->compBuffer || !this->outCache) {
+        printf("BLE DIAG: zlib context/cache allocation FAILED\\n");
+        return false;
+    }
+    this->ctx->source_read_cb = decompCallback;"""
+if flash_open_checked not in compression_text:
+    if flash_open_anchor not in compression_text:
+        raise SystemExit("Could not locate openFromFlash allocation setup")
+    compression_text = compression_text.replace(flash_open_anchor, flash_open_checked, 1)
+dict_anchor = """    if (!this->dictionary) this->dictionary = (uint8_t *)malloc(window);
+    if (!this->dictionary) printf("FS: window malloc failed");
+
+    uzlib_uncompress_init(this->ctx, this->dictionary, window);"""
+dict_checked = """    if (!this->dictionary) this->dictionary = (uint8_t *)malloc(window);
+    if (!this->dictionary) {
+        printf("BLE DIAG: zlib dictionary allocation FAILED bytes=%u\\n", window);
+        return false;
+    }
+
+    uzlib_uncompress_init(this->ctx, this->dictionary, window);"""
+if dict_checked not in compression_text:
+    if dict_anchor not in compression_text:
+        raise SystemExit("Could not locate zlib dictionary allocation check")
+    compression_text = compression_text.replace(dict_anchor, dict_checked, 1)
+compression_cpp.write_text(compression_text, encoding="utf-8")
+
 # A BWR (2bpp) compressed image needs two independent zlib streams: one for
 # the black plane and one for the red plane. Upstream ignored failure to open
 # the second stream, which could leave a red image queued for drawing with an
