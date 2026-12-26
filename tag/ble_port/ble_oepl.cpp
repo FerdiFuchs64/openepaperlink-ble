@@ -20,6 +20,7 @@ nrf_nvic_state_t nrf_nvic_state = {0};
 #include "powermgt.h"
 #include "userinterface.h"
 #include "../../shared/oepl-proto.h"
+#include "../../shared/oepl-definitions.h"
 
 extern uint8_t mSelfMac[8];
 extern volatile uint8_t currentChannel;
