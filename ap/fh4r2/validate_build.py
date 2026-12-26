@@ -10,8 +10,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 BUILD = ROOT / "OpenEPaperLink_AP" / "ESP32_AP-Flasher" / ".pio" / "build" / "BLE_ONLY_AP_FH4R2"
-PARTITIONS = ROOT / "ble_ap" / "fh4r2" / "partitions_4mb.csv"
-OUT = ROOT / "ble_ap" / "fh4r2" / "build-output"
+PARTITIONS = ROOT / "ap" / "fh4r2" / "partitions_4mb.csv"
+OUT = ROOT / "ap" / "fh4r2" / "build-output"
 
 
 def parse_int(value: str) -> int:
