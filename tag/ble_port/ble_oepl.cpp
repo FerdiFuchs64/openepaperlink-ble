@@ -622,10 +622,17 @@ struct AvailDataInfo *bleOeplGetAvailDataInfo() {
            (uint32_t)(millis() - connectedAt) < kInfoWaitMs) {
         delay(1);
     }
-    if (!connected || !availDataReady) {
+    // The official AP disconnects immediately after writing a deep-sleep
+    // command. Preserve that already-received command even though the link is
+    // gone; executeCommand() must still run after the GATT write was accepted.
+    if (!availDataReady ||
+        (!connected && receivedAvailData.dataType != DATATYPE_COMMAND_DATA)) {
         Serial.println("OEPL BLE: AvailDataInfo timeout");
         stopSoftdevice();
         return nullptr;
+    }
+    if (!connected) {
+        Serial.println("OEPL BLE: AP disconnected after native command write");
     }
     Serial.println("OEPL BLE: AvailDataInfo received");
 
