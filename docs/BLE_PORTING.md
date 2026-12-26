@@ -1,5 +1,7 @@
 # SOLUM Newton M3 – BLE-only OpenEPaperLink prototype
 
+> Historical porting notes consolidated from the original e-ink repository. The active, consolidated project branch is `main` in `FerdiFuchs64/openepaperlink-ble`; references to `ble-port-prototype` describe the original development branch.
+
 Branch: `ble-port-prototype`
 
 This branch contains a reproducible nRF52811 BLE port and a safer ESP32-S3 SWD flashing path. The original source archive and the original flash/UICR backups are left untouched.
