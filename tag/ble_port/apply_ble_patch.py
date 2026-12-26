@@ -162,7 +162,10 @@ if flash_open_checked not in compression_text:
         raise SystemExit("Could not locate openFromFlash allocation setup")
     compression_text = compression_text.replace(flash_open_anchor, flash_open_checked, 1)
 dict_anchor = """    if (!this->dictionary) this->dictionary = (uint8_t *)malloc(window);
-    if (!this->dictionary) printf("FS: window malloc failed");
+    if (!this->dictionary) {
+        printf("BLE DIAG: zlib dictionary allocation FAILED bytes=%u\n", window);
+        return false;
+    }
 
     uzlib_uncompress_init(this->ctx, this->dictionary, window);"""
 dict_checked = """    if (!this->dictionary) this->dictionary = (uint8_t *)malloc(window);
