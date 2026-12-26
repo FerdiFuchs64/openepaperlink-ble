@@ -26,7 +26,10 @@ jobs:
       - name: Checkout with upstream AP source
         uses: actions/checkout@v4
         with:
-          submodules: recursive
+          submodules: false
+
+      - name: Initialize pinned upstream AP submodule
+        run: git submodule update --init OpenEPaperLink_AP
 
       - name: Set up Python
         uses: actions/setup-python@v5
