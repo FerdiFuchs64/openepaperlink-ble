@@ -53,7 +53,7 @@ jobs:
           cat > dist/README.txt <<'EOF'
           OpenEPaperLink BLE – permanent firmware packages
           Built from the consolidated repository on main.
-          M3: current CI build, hardware validation pending. Combined MBR + S112 + application, flash at 0x00000, preserve UICR.
+          M3: current CI build, hardware validation pending. Combined Nordic S112 (which embeds the MBR) + application, flash at 0x00000, preserve UICR.
           AP: FH4R2 build #6, CI success; end-to-end image delivery not confirmed.
           SWD flasher: build #23, CI success.
           See docs/hardware-and-flashing.md in the repository for wiring, offsets and safe flashing.
