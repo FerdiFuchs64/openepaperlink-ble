@@ -44,3 +44,18 @@ Use **Actions → Run workflow**:
 - **Build ESP32-S3 SWD flasher** — produces the SWD flasher image.
 
 Actions artifacts are temporary and expire according to each workflow's retention policy. The source and build instructions in this repository are the durable record. For long-term preservation of a particular binary, download the artifact and attach it to a GitHub Release with its source commit and hardware-validation status.
+
+
+## Permanent binary archive
+
+The historical firmware packages are preserved in the GitHub Release [Firmware baseline – 2026-12-26](https://github.com/FerdiFuchs64/openepaperlink-ble/releases/tag/firmware-baseline-2026-12-26). Unlike Actions artifacts, these release assets do not expire automatically.
+
+| Release asset | Contents |
+|---|---|
+| m3-build-75-hardware-confirmed.zip | Combined MBR + S112 + app BIN/HEX and app-only files for the last M3 build explicitly confirmed to draw an image |
+| m3-build-84-ci-candidate.zip | Newer M3 retry/deferred-ACK candidate; CI build only, not hardware-confirmed |
+| ap-fh4r2-build-21-ci.zip | FH4R2 AP firmware, bootloader, partition table, LittleFS and manifest |
+| swd-flasher-build-9.zip | Built ESP32-S3 SWD flasher firmware |
+| swd-flasher-source-unbuilt.zip | Complete unbuilt SWD flasher source archive |
+
+The full unbuilt source for the M3 and AP lives in the pinned source submodules and port scripts; the unbuilt SWD source is committed under flasher/ESP32_nRF52_SWD and mirrored in the release.
