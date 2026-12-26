@@ -3,16 +3,17 @@ name: Build nRF52811 BLE prototype
 on:
   push:
     paths:
-      - 'source/tag/Tag_FW_nRF52811-main.zip'
-      - '.github/workflows/inspect-tag-fw-zip.yml'
+      - '.gitmodules'
+      - 'source/tag/Tag_FW_nRF52811/**'
       - 'tag/ble_port/**'
+      - '.github/workflows/inspect-tag-fw-zip.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ble-port-prototype-build
+  group: m3-ble-tag-build
   cancel-in-progress: true
 
 jobs:
@@ -20,29 +21,29 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - name: Checkout research repository
+      - name: Checkout repository and pinned tag source
         uses: actions/checkout@v4
+        with:
+          submodules: false
 
-      - name: Extract exact tag firmware archive
+      - name: Initialize pinned tag source and its OEPL submodules
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p /tmp/tag-fw
-          unzip -q source/tag/Tag_FW_nRF52811-main.zip -d /tmp/tag-fw
-          ROOT="$(find /tmp/tag-fw -mindepth 1 -maxdepth 3 -type d -name tag_fw -print -quit)"
-          test -n "$ROOT"
+          git submodule update --init --recursive source/tag/Tag_FW_nRF52811
+          ROOT="$GITHUB_WORKSPACE/source/tag/Tag_FW_nRF52811/tag_fw"
+          test -s "$ROOT/platformio.ini"
           echo "$ROOT" > firmware-root.txt
           echo "Firmware root: $ROOT"
 
-      - name: Restore source archive submodules and dependency layout
+      - name: Restore pinned uzlib dependency
         shell: bash
         run: |
           set -euo pipefail
           ROOT="$(cat firmware-root.txt)"
           REPO_ROOT="$(dirname "$ROOT")"
-          git clone --depth 1 https://github.com/OpenEPaperLink/Shared_OEPL_Definitions.git "$REPO_ROOT/shared"
-          git clone --depth 1 https://github.com/OpenEPaperLink/Shared_Tag_CPP_Libraries.git "$REPO_ROOT/common"
-          git clone --depth 1 https://github.com/pfalcon/uzlib.git "$REPO_ROOT/common/uzlib"
+          git clone https://github.com/pfalcon/uzlib.git "$REPO_ROOT/common/uzlib"
+          git -C "$REPO_ROOT/common/uzlib" checkout 6d60d651a4499a64f2e5b21b4cc08d98cb84b5c1
           test -s "$REPO_ROOT/shared/oepl-proto.h"
           test -s "$REPO_ROOT/common/oepl-protocol.cpp"
           test -s "$REPO_ROOT/common/uzlib/src/uzlib.h"
@@ -51,7 +52,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          URL="https://files.nordicsemi.com/artifactory/nRF5-SDK/external/nRF5_SDK_v17.x.x/nRF5_SDK_17.1.1_8173c8a.zip"
+          URL="https://files.nordicsemi.com/artifactory/nRF5-SDK/external/nRF5_SDK_v17.x.x/NRF5_SDK_17.1.1_8173c8a.zip"
           curl -fL --retry 3 --retry-delay 2 "$URL" -o /tmp/nrf5sdk.zip
           unzip -q /tmp/nrf5sdk.zip 'components/softdevice/s112/*' 'components/softdevice/mbr/*' -d /tmp/nrf5sdk
           test -s /tmp/nrf5sdk/components/softdevice/s112/hex/s112_nrf52_7.2.0_softdevice.hex
@@ -89,6 +90,7 @@ jobs:
           cp "$HEX" "$GITHUB_WORKSPACE/nrf52811-m3-ble-app.hex"
           /tmp/pio-venv/bin/python - <<'PY'
           from intelhex import IntelHex
+          import os
           parts = [
               "/tmp/nrf5sdk/components/softdevice/s112/hex/s112_nrf52_7.2.0_softdevice.hex",
               "nrf52811-m3-ble-app.hex",
@@ -98,10 +100,10 @@ jobs:
               merged.merge(IntelHex(part), overlap="error")
           merged.write_hex_file("nrf52811-m3-ble-full.hex")
           merged.tobinfile("nrf52811-m3-ble-full.bin", pad=0xFF)
-          print("Merged MBR + S112 + application:")
+          print("Merged S112 + application:")
           print("  address range: 0x%05X..0x%05X" % (merged.minaddr(), merged.maxaddr()))
-          print("  application binary: %d bytes" % __import__("os").path.getsize("nrf52811-m3-ble-app.bin"))
-          print("  full raw image: %d bytes (UICR excluded)" % __import__("os").path.getsize("nrf52811-m3-ble-full.bin"))
+          print("  application binary: %d bytes" % os.path.getsize("nrf52811-m3-ble-app.bin"))
+          print("  full raw image: %d bytes (UICR excluded)" % os.path.getsize("nrf52811-m3-ble-full.bin"))
           PY
 
       - name: Export shared protocol source for audit
@@ -109,11 +111,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          ROOT="$(cat firmware-root.txt)"
           mkdir -p "$GITHUB_WORKSPACE/source-audit"
-          cp /tmp/tag-fw/Tag_FW_nRF52811-main/common/oepl-protocol.cpp "$GITHUB_WORKSPACE/source-audit/oepl-protocol.cpp"
-          cp /tmp/tag-fw/Tag_FW_nRF52811-main/shared/oepl-proto.h "$GITHUB_WORKSPACE/source-audit/oepl-proto.h"
-          cp /tmp/tag-fw/Tag_FW_nRF52811-main/tag_fw/src/main.cpp "$GITHUB_WORKSPACE/source-audit/main.cpp"
-          cp /tmp/tag-fw/Tag_FW_nRF52811-main/tag_fw/src/powermgt.cpp "$GITHUB_WORKSPACE/source-audit/powermgt.cpp"
+          cp "$ROOT/../common/oepl-protocol.cpp" "$GITHUB_WORKSPACE/source-audit/oepl-protocol.cpp"
+          cp "$ROOT/../shared/oepl-proto.h" "$GITHUB_WORKSPACE/source-audit/oepl-proto.h"
+          cp "$ROOT/src/main.cpp" "$GITHUB_WORKSPACE/source-audit/main.cpp"
+          cp "$ROOT/src/powermgt.cpp" "$GITHUB_WORKSPACE/source-audit/powermgt.cpp"
 
       - name: Upload BLE firmware and build evidence
         if: always()
@@ -128,7 +131,7 @@ jobs:
             /tmp/nrf5sdk/components/softdevice/s112/hex/s112_nrf52_7.2.0_softdevice.hex
             /tmp/nrf5sdk/components/softdevice/mbr/hex/mbr_nrf52_2.4.1_mbr.hex
             source-audit/*
-            /tmp/tag-fw/Tag_FW_nRF52811-main/tag_fw/.pio/build/Newton_M3_BLE/**
+            source/tag/Tag_FW_nRF52811/tag_fw/.pio/build/Newton_M3_BLE/**
           if-no-files-found: warn
           include-hidden-files: true
-          retention-days: 14
+          retention-days: 90
