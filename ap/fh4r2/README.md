@@ -8,12 +8,12 @@ From the repository root:
 
 ```bash
 git submodule update --init --recursive
-python3 ble_ap/fh4r2/prepare_build.py
+python3 ap/fh4r2/prepare_build.py
 cd OpenEPaperLink_AP/ESP32_AP-Flasher
 pio run -e BLE_ONLY_AP_FH4R2
 pio run -e BLE_ONLY_AP_FH4R2 -t buildfs
 cd ../..
-python3 ble_ap/fh4r2/validate_build.py
+python3 ap/fh4r2/validate_build.py
 ```
 
 The preparation script appends a local PlatformIO environment to the submodule's working copy and adds a small boot-time memory diagnostic to the local AP source. It does not modify or commit anything to upstream OpenEPaperLink.
