@@ -96,19 +96,28 @@ Build #75 is the last explicitly hardware-confirmed M3 baseline and successfully
 
 ## Native OpenEPaperLink BLE commands
 
-The M3 BLE peripheral accepts the AP's native command frames in addition to the
-image-transfer frames. The first implemented command is **Set LED (command 21)**:
-the AP sends the original 12-byte `struct ledFlash` payload unchanged, the tag
-passes it to the upstream `setled()` implementation, and replies with command
-ACK 99. The pattern is then played by the original M3 LED driver during normal
-sleep intervals (`sleepForMs() -> ledSleep()`); no extra always-on CPU loop is
-needed.
+The M3 BLE peripheral accepts the command frames emitted by the official AP
+implementation. The tag translates supported BLE command IDs into the existing
+OEPL `DATATYPE_COMMAND_DATA` handler; command semantics stay in the upstream
+`executeCommand()` and `setled()` implementations.
 
-This keeps the existing OEPL pattern format and its three color groups,
-repeat/duration semantics and button-cancel behavior. The AP's existing
-`get_ATC_BLE_OEPL_command()` already maps `CMD_DO_LEDFLASH` to BLE command 21,
-so no AP-side protocol fork is required.
+| BLE command | AP operation | M3 handling |
+|---:|---|---|
+| 10 | Reset settings (requires payload `12 34`) | `CMD_DO_RESET_SETTINGS` |
+| 20 | Deep sleep | `CMD_DO_DEEPSLEEP` |
+| 21 | LED pattern (original 12-byte `struct ledFlash`) | `setled()` |
+| 23 | Reboot | `CMD_DO_REBOOT` |
+| 100 | Original `AvailDataInfo` frame | Shared OEPL data/command handler |
 
-This is a CI-build candidate until tested on the physical M3. Hardware
-validation should include a short green pattern, a multi-group pattern, and
-the repeat-until-button-press mode.
+The tag replies through the BLE transfer-ACK frame (command 199). The AP's
+command state accepts the notification as command delivery confirmation. For
+LED patterns, the original M3 driver runs the three color groups, repeat and
+duration rules, and button-cancel behavior during normal sleep intervals
+(`sleepForMs() -> ledSleep()`); no always-on CPU loop is added.
+
+The BLE build also reduces the decompressed line cache from 1024 to 256 bytes.
+That is sufficient for the M3's 48-byte image scanlines and leaves more SRAM for
+the two simultaneous BWR decompression contexts required by the red plane.
+
+CI success is not hardware validation. Test LED patterns and the native
+commands on the physical M3 before treating them as confirmed.
