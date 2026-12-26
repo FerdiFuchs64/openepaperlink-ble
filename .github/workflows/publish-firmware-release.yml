@@ -1,0 +1,82 @@
+name: Publish permanent firmware packages
+
+on:
+  workflow_run:
+    workflows: ["Build nRF52811 BLE prototype"]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download M3 build from triggering run
+        uses: actions/download-artifact@v4
+        with:
+          name: nrf52811-m3-ble-s112-build
+          path: work/m3
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Download successful AP build #6
+        uses: actions/download-artifact@v4
+        with:
+          name: oepl-ble-ap-esp32-s3-fh4r2
+          path: work/ap
+          run-id: 51994777833
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Download successful SWD flasher build #23
+        uses: actions/download-artifact@v4
+        with:
+          name: esp32s3-swd-flasher-uicr-safe
+          path: work/swd
+          run-id: 51994702650
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Assemble flash-ready archives and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist/m3 dist/ap-fh4r2 dist/swd-flasher
+          find work/m3 -type f -name 'nrf52811-m3-ble-full.bin' -exec cp {} dist/m3/ \;
+          find work/m3 -type f -name 'nrf52811-m3-ble-full.hex' -exec cp {} dist/m3/ \;
+          find work/m3 -type f -name 'nrf52811-m3-ble-app.bin' -exec cp {} dist/m3/ \;
+          find work/m3 -type f -name 'nrf52811-m3-ble-app.hex' -exec cp {} dist/m3/ \;
+          find work/m3 -type f -name 'mbr_nrf52_2.4.1_mbr.hex' -exec cp {} dist/m3/ \;
+          find work/m3 -type f -name 's112_nrf52_7.2.0_softdevice.hex' -exec cp {} dist/m3/ \;
+          test -s dist/m3/nrf52811-m3-ble-full.bin
+          test -s dist/m3/nrf52811-m3-ble-full.hex
+          cp work/ap/bootloader.bin work/ap/partitions.bin work/ap/firmware.bin work/ap/littlefs.bin work/ap/manifest.json work/ap/flash_args.txt work/ap/flash_command.txt dist/ap-fh4r2/
+          cp work/swd/bootloader.bin work/swd/partitions.bin work/swd/firmware.bin work/swd/spiffs.bin dist/swd-flasher/
+          cat > dist/README.txt <<'EOF'
+          OpenEPaperLink BLE – permanent firmware packages
+          Built from the consolidated repository on main.
+          M3: current CI build, hardware validation pending. Combined MBR + S112 + application, flash at 0x00000, preserve UICR.
+          AP: FH4R2 build #6, CI success; end-to-end image delivery not confirmed.
+          SWD flasher: build #23, CI success.
+          See docs/hardware-and-flashing.md in the repository for wiring, offsets and safe flashing.
+          EOF
+          (cd dist && zip -qr ../m3-current.zip m3)
+          (cd dist && zip -qr ../ap-fh4r2-current.zip ap-fh4r2)
+          (cd dist && zip -qr ../swd-flasher-current.zip swd-flasher)
+          mv m3-current.zip ap-fh4r2-current.zip swd-flasher-current.zip dist/
+          (cd dist && sha256sum *.zip README.txt > SHA256SUMS.txt)
+          ls -lh dist
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: firmware-current-2026-12-26
+          name: Current firmware packages – 2026-12-26
+          target_commitish: main
+          draft: false
+          prerelease: false
+          make_latest: true
+          files: |
+            dist/m3-current.zip
+            dist/ap-fh4r2-current.zip
+            dist/swd-flasher-current.zip
+            dist/README.txt
+            dist/SHA256SUMS.txt
+          fail_on_unmatched_files: true
