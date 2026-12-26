@@ -41,7 +41,7 @@ Compiler report: 85,008 bytes static RAM (25.9% of 327,680 bytes) and 1,861,881 
 
 The LittleFS image exactly fills its partition. This is expected for a fixed-size filesystem image and is checked by the build validator. A subsequent CI step validates app and filesystem sizes against the partition CSV and publishes a manifest plus exact flash offsets.
 
-**Build success is not hardware success.** The AP has not yet been flashed and boot-tested on the user's FH4R2 board. PSRAM initialization, Wi-Fi/BLE coexistence, and M3 image delivery remain unverified.
+**Build success is not hardware success.** The FH4R2 AP was flashed and used during development; serial logs showed BLE connections and AvailDataInfo exchanges with the M3. However, reliable end-to-end image delivery over repeated check-in cycles and the runtime PSRAM margin have not yet been validated for the latest build #21.
 
 ## Protocol compatibility audit
 
@@ -64,12 +64,12 @@ The M3 manufacturer data is 13 bytes including the two-byte company identifier. 
 
 The manufacturer ID suffix `0x1337` makes the current AP's `bleFamily()` classify the tag as `BLE_FAMILY_ATC`. Its BLE pending-image selector already accepts `BLE_FAMILY_ATC`, and the existing `ATC_BLE_OEPL` writer path uses the same service/characteristic UUID, command framing, 4 KB blocks and 230-byte packets. This is strong source-level evidence that the AP BLE transport can be reused.
 
-**It is not proof of a working upload.** Still to verify on hardware:
-1. exact public BLE address byte order and AP tag record identity;
-2. GATT connect, service/characteristic discovery and CCCD notification subscription;
-3. AvailDataInfo checksum and struct layout;
-4. block request struct layout, checksum, packet order and partial final block;
-5. image datatype, M3 panel metadata and physical display refresh.
+**A connection is not proof of a reliable upload.** The development logs show that the AP can connect and receive AvailDataInfo. Still to verify systematically on the current AP/tag pair:
+1. tag record identity remains stable across reboot and advertising windows;
+2. repeated GATT connection and notification subscription without manual resets;
+3. AvailDataInfo checksum and struct layout across both cached and new images;
+4. block request layout, checksum, packet order and partial final block;
+5. image datatype, M3 panel metadata and successful physical refresh over repeated cycles.
 
 ### Known command gap for the future full-feature port
 
