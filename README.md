@@ -40,7 +40,7 @@ The FH4R2 is not the N16R8: do not use a 16 MB / 8 MB Octal-SPI configuration or
 
 ## Repository map
 
-- `source/tag/`: original upstream nRF52811 tag-firmware source archive used as the reproducible build input.
+- `source/tag/Tag_FW_nRF52811/`: pinned upstream nRF52811 tag-firmware source submodule (commit `0f2452f90173524b6bb94d4c06f09bc7971e174b`).
 - `tag/ble_port/`: BLE transport implementation and deterministic patch script applied during the M3 build.
 - `ap/fh4r2/`: FH4R2-specific PlatformIO preparation, 4 MB partition layout and build validator.
 - `OpenEPaperLink_AP/`: upstream AP source as a Git submodule, pinned in `.gitmodules`.
@@ -84,7 +84,7 @@ The validated flat flash package is written to `ap/fh4r2/build-output/`. Flash t
 
 ### 3. Build the M3 BLE firmware
 
-The M3 build downloads the official Nordic nRF5 SDK 17.1.1 (S112 7.2.0), extracts the original tag source archive, clones the shared OEPL dependencies, applies the port and builds the `Newton_M3_BLE` PlatformIO environment.
+The M3 build checks out the pinned tag source submodule (including its pinned OEPL shared/common submodules), restores the pinned uzlib dependency, downloads the official Nordic nRF5 SDK 17.1.1 (S112 7.2.0), applies the BLE port and builds the `Newton_M3_BLE` PlatformIO environment.
 
 ```bash
 python3 -m pip install --upgrade platformio intelhex
