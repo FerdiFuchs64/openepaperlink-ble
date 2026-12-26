@@ -39,7 +39,6 @@ constexpr uint32_t kAdvWindowMs = 15000;
 constexpr uint32_t kInfoWaitMs = 20000;
 constexpr uint32_t kNotifyWaitMs = 1500;
 constexpr uint8_t kBleCmdSetLed = 21;
-constexpr uint8_t kBleCmdAckCommand = 99;
 constexpr uint8_t kBleCmdAvailData = 100;
 constexpr uint8_t kBleCmdBlockData = 101;
 constexpr uint8_t kBleCmdErrorPart = 196;
