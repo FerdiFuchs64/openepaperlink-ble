@@ -38,6 +38,20 @@ Datatype 0x30 is an image payload type, not a no-update marker. The tag patch in
 - Check AP retry timing against the M3's short advertising/check-in window.
 - Do not change multiple retry timers at once; log each test's firmware build IDs.
 
+## Images containing red do not refresh
+
+The Newton M3 uses two framebuffer planes (black/white and red). The upstream SSD controller fast-diff path reads the old red plane back from controller RAM and attempts a partial update only when red pixels are unchanged. A red-plane change must fall back to a complete two-plane refresh.
+
+The BLE build now disables this fast-diff optimization for the M3 BWR driver and always writes both complete planes with the full-refresh waveform. This is a conservative compatibility workaround: it is slower and uses more energy per update, but avoids the red-change partial-update path. The normal upstream fast-diff behavior remains unchanged in non-BLE builds.
+
+The UART log should contain:
+
+~~~text
+BLE DIAG: M3 BWR fast diff disabled; use full two-plane refresh
+~~~
+
+This confirms that the BLE build took the full-refresh path; it does not by itself prove the panel completed the refresh. If red images still fail, capture the M3 UART from this line through `new image refresh returned`, plus the AP log.
+
 ## Transfer succeeds but the display does not update
 
 - Check that the tag wrote the image to SPI flash and validated it.
