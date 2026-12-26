@@ -31,7 +31,7 @@ The M3 is powered separately from the bench supply. **Connect GND between the tw
 
 ## Flashing the M3 BLE firmware
 
-1. Use m3/nrf52811-m3-ble-full.bin from the current release package. This is the combined MBR + S112 + application image, starting at address 0x00000.
+1. Use m3/nrf52811-m3-ble-full.bin from the current release package. This is the combined S112 + application image, starting at address 0x00000. Nordic's S112 HEX already contains the MBR region; the build verifies it against the separately distributed MBR HEX. UICR is excluded.
 2. Connect SWDCLK, SWDIO and common GND; connect M3 UART TX P0.25 to ESP32-S3 GPIO3 RX if you want logs.
 3. Keep the M3 on its separate supply.
 4. Open the SWD flasher web UI.
