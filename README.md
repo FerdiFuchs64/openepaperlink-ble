@@ -114,7 +114,7 @@ Do not treat “GitHub Actions succeeded” as “hardware works”.
 | ESP32-S3FH4R2 BLE AP | build #6 | successful | end-to-end image delivery not confirmed |
 | ESP32-S3 SWD flasher + UART | build #23 | successful | build passed; not newly hardware-validated |
 
-**Known issue:** an image containing red elements can currently result in no visible M3 refresh, while the AP reports no transfer error. The cause is not yet established. A completed BLE transfer does not prove that the M3 decoded and drew the image. Keep the known-good Build #75 firmware available and use a black/white-only image as a baseline when diagnosing.
+**Red-plane workaround candidate:** the BLE build now bypasses the M3 BWR fast-diff optimization and always writes both complete framebuffer planes using a full refresh. This is intentionally slower and uses more energy, but avoids the partial-update path that must fall back when red pixels change. The workaround is CI-buildable but still requires physical M3 validation; a successful BLE transfer or compile is not proof that the panel refreshed. Keep the known-good Build #75 firmware available as a recovery baseline.
 
 See [firmware inventory](firmware/README.md), [troubleshooting](docs/troubleshooting.md) and [BLE protocol and tag port](docs/BLE_PORTING.md).
 
