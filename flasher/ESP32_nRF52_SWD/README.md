@@ -1,53 +1,39 @@
-# ESP32 SWD Flasher for nRF52
-This software makes it possible to Read and Write the internal Flash of the Nordic nRF52 series with an ESP32 using the SWD interface.
-A tool to exploit the APPROTECT vulnerability is included as well.
+# ESP32-S3 SWD Flasher with M3 UART
 
-To flash an nRF52 connect the following:
-- nRF52 **SWDCLK** to ESP32 **GPIO 21**
-- nRF52 **SWDIO** to ESP32 **GPIO 19**
-- nRF52 **GND** to ESP32 **GND** to N-Channel MOSFET **GND** (Optional: O-scope **GND Clips**)
-- Then power the nRF52 as needed
+This folder contains the complete unbuilt source for the ESP32-S3 SWD flasher. It is based on the upstream ATC1441 project; the M3 UART receiver and the project-specific GPIO configuration are added in this repository.
 
-To bypass the Readout protection (APPROTECT) of an nRF52 connect all of the above and the following:
-- nRF52 3.3V Power **VDD** to ESP32 **GPIO 22** (Optional: O-scope **Channel 2 Probe**)
-- N-Channel MOSFET **PWM+** to ESP32 **GPIO 5** (as shown)
-- N-Channel MOSFET **VOUT-** to nRF52 **DEC1** (as shown) (Optional: O-scope **Channel 1 Probe**)
-- Then power the nRF52 as needed
+## Project-specific ESP32-S3 wiring
 
+| ESP32-S3 | Target / function |
+|---|---|
+| GPIO6 | nRF52811 SWDCLK |
+| GPIO7 | nRF52811 SWDIO |
+| GPIO3 RX | M3 P0.25 TX (115200 baud, receive-only) |
+| GPIO4 | Glitcher control |
+| GPIO5 | OSCI |
+| GPIO8 | NRF power control |
+| GND | Common ground |
 
-This repo is explained and demonstrated in these videos (click to watch):
+The M3 is powered separately. Join grounds, but do not connect the ESP32-S3 3.3 V rail to the separately powered M3. UART TX is disabled (GPIO -1); only M3-to-ESP32 serial diagnostics are forwarded to USB Serial.
 
+## Build
 
-[![YoutubeVideo](https://img.youtube.com/vi/tMPD0kBG_So/0.jpg)](https://www.youtube.com/watch?v=tMPD0kBG_So)
+Open this folder in VS Code with PlatformIO, or use PlatformIO Core:
 
+~~~bash
+pio run -e ESP32-S3_16MB_8R_nRF52_SWD
+~~~
 
-[![YoutubeVideo](https://img.youtube.com/vi/Iu6RoXRZxOk/0.jpg)](https://www.youtube.com/watch?v=Iu6RoXRZxOk)
+The environment name is historical: platformio.ini currently selects a 4 MB flash layout.
 
-### Required Hardware
+The USB serial monitor runs at 115200 baud. M3 UART messages arrive on GPIO3 and are forwarded to USB Serial.
 
-- ESP32 Development Board
-- N-Channel MOSFET Board
-- nRF52 Series Board
-- Optional: Oscilloscope
+## Safe M3 flashing
 
-### HowTo:
+Use the SWD web interface and select **Erase code flash only (UICR preserved)**. Never use **Full erase (incl. UICR)**. The combined M3 BLE image is written at offset 0x00000 and does not contain UICR records. See the repository-level docs/hardware-and-flashing.md for the complete sequence.
 
-Use Visual Studio Code with PlatformIO to compile and upload the project.
+## Upstream project
 
-Note: The Arduino IDE is not supported any more!
+Original SWD flasher source: https://github.com/atc1441/ESP32_nRF52_SWD
 
-Change the WiFi credentials in Web.cpp and the Pinout to your needs in the platformio.ini file
-
-Upload the data/index.htm to the ESP32 via the ip-address/edit web editor 
-
-
-
-### ESP32 Glitcher schematic:
-
-<img width="800" alt="" src="https://github.com/atc1441/ESP32_nRF52_SWD/blob/main/ESP32_nRF_glitcher_schematic.jpg">
-
-#### nRF52832 Glitch Tip, way better results with these 2 caps removed
-<img width="800" alt="" src="https://github.com/atc1441/ESP32_nRF52_SWD/blob/main/nRF52832_glitchtip.jpg">
-
-
-Credits go to LimitedResults for finding the Power glitching Exploit: https://limitedresults.com/2020/06/nrf52-debug-resurrection-approtect-bypass-part-2/
+The upstream license is retained in this folder.
