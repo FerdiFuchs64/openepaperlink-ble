@@ -4,7 +4,7 @@
 
 Branch: `ble-port-prototype`
 
-This branch contains a reproducible nRF52811 BLE port and a safer ESP32-S3 SWD flashing path. The original source archive and the original flash/UICR backups are left untouched.
+These notes describe the original nRF52811 BLE port and the safer ESP32-S3 SWD flashing path. The consolidated repository pins the tag source as a submodule. Device-specific flash/UICR backups were deliberately not copied into this repository; retain any personal recovery dumps offline.
 
 ## Build status
 
@@ -13,7 +13,7 @@ This branch contains a reproducible nRF52811 BLE port and a safer ESP32-S3 SWD f
 - The nRF52811 ELF contains a strong `SWI2_EGU2_IRQHandler` symbol; the SoftDevice event handler is not left at the weak startup default.
 - Application is linked at `0x19000`; MBR + S112 occupy the lower region. The linker reserves RAM from `0x20002000` for the configured S112 stack/MTU. Application image is 47,440 bytes; the combined raw image is 149,840 bytes. The linked vector table points to the strong `SWI2_EGU2_IRQHandler` handler.
 - Combined raw image SHA-256: `e3455813f8cb0b37e3fbfd5da26476f762ab2ac112ebf5089af124217ca9f5b2` (UICR excluded).
-- **Not yet hardware-validated.** A successful cross-build does not prove that the tag and AP complete a real BLE session. Do not treat this as a production release.
+- This early build record was CI-only. A later Build #75 was flashed to the physical M3 and the user confirmed that an image was drawn. The newer Build #84 / consolidated-repo Build #4 are candidates, not a production release.
 
 ## BLE transport
 
@@ -81,11 +81,11 @@ esptool.py --chip esp32s3 --port <ESP32-S3-port> --baud 921600 write_flash \
 
 **Do not use either button labelled “Full erase (incl. UICR)”.** The M3's UICR contains device-specific configuration. The new code-flash erase iterates only over the nRF52811 code-flash pages and leaves UICR untouched. The combined M3 image also contains no UICR records.
 
-The combined image includes the MBR/S112 image and the application. The S112 HEX supplied by Nordic already contains its matching MBR v2.4.1; it is merged only once. The existing M3 bootloader is replaced, so firmware OTA is unavailable in this prototype. The original `full_flash.bin` and `full_uicr.bin` backups remain in the repository for recovery.
+The combined image includes the MBR/S112 image and the application. The S112 HEX supplied by Nordic already contains its matching MBR v2.4.1; it is merged only once. The existing M3 bootloader is replaced, so firmware OTA is unavailable in this prototype. The original development repository contained `full_flash.bin` and `full_uicr.bin` recovery dumps. They were intentionally excluded from this public-facing project repository; keep your own device-specific backups in a secure offline location.
 
-## Hardware validation still required
+## Hardware validation and flashing caution
 
-**Do not flash the tag yet.** The current artifact is a successful cross-build and protocol-integration candidate, not a hardware-validated release. Flashing replaces the existing bootloader and disables OTA updates. The next validation is on the physical M3 and BLE-only AP, using the UICR-preserving SWD erase path only after the user explicitly proceeds. In particular, verify S112 startup/RAM configuration, advertising/address recognition, GATT discovery/notification subscription, AvailDataInfo, one complete 4 KiB block, and a real image refresh. The UART diagnostics are included to make failures distinguishable; no claim of successful hardware transfer is made until those checks pass.
+Build #75 is the last explicitly hardware-confirmed M3 baseline and successfully drew an image. The newer deferred-ACK/retry candidate must still be validated on the physical M3/AP pair. Flashing any BLE image replaces the existing bootloader and disables the original OTA update route. Use SWD and **Erase code flash only (UICR preserved)**; never use Full erase (incl. UICR). The remaining validation is repeatable image delivery across multiple check-in cycles, including block transfer, display refresh and deferred ACK.
 
 
 ## Later hardware/build status (2026-12-26)
