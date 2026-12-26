@@ -136,7 +136,7 @@ Do not treat “GitHub Actions succeeded” as “hardware works”.
 
 The M3 #75 baseline is the last explicitly hardware-confirmed tag build in the development notes. Build #84 is newer but must not silently replace that known-good baseline until tested. The AP build #21 is the latest successful FH4R2 CI build; it is not represented as a proven stable AP release.
 
-See [firmware inventory](firmware/README.md) for run IDs, source commits, artifact IDs and SHA-256 values where available.
+See [firmware inventory](firmware/README.md) for run IDs, source commits and artifact IDs. The historical binaries are preserved in the permanent [firmware baseline release](https://github.com/FerdiFuchs64/openepaperlink-ble/releases/tag/firmware-baseline-2026-12-26).
 
 ## Home Assistant
 
