@@ -221,7 +221,7 @@ if setup_context_checked not in compression_text:
 compression_config = tag_fw / "src" / "compression.cpp"
 compression_config_text = compression_config.read_text(encoding="utf-8")
 cache_anchor = "#define OUT_CACHE_SIZE 1024"
-cache_ble = "#ifdef BLE_OEPL\\n#define OUT_CACHE_SIZE 256\\n#else\\n#define OUT_CACHE_SIZE 1024\\n#endif"
+cache_ble = "#ifdef BLE_OEPL\n#define OUT_CACHE_SIZE 256\n#else\n#define OUT_CACHE_SIZE 1024\n#endif"
 if cache_ble not in compression_config_text:
     if cache_anchor not in compression_config_text:
         raise SystemExit("Could not locate upstream OUT_CACHE_SIZE setting")
