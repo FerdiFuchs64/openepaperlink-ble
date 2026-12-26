@@ -1,5 +1,7 @@
 # BLE-only AP port for SOLUM Newton M3
 
+> Historical porting notes consolidated from the original e-ink repository. The active, consolidated project branch is `main` in `FerdiFuchs64/openepaperlink-ble`; references to `ble-ap-port` describe the original development branch.
+
 This branch builds the complete upstream OpenEPaperLink AP from source for the ESP32-S3FH4R2, retaining BLE-only radio mode. The upstream BLE-only binary is not patched in-place.
 
 ## Pinned upstream source
