@@ -82,19 +82,23 @@ jobs:
           /tmp/pio-venv/bin/python - <<'PY'
           from intelhex import IntelHex
           import os
-          parts = [
-              "/tmp/nrf5sdk/components/softdevice/mbr/hex/mbr_nrf52_2.4.1_mbr.hex",
-              "/tmp/nrf5sdk/components/softdevice/s112/hex/s112_nrf52_7.2.0_softdevice.hex",
-              "nrf52811-m3-ble-app.hex",
-          ]
+          mbr_path = "/tmp/nrf5sdk/components/softdevice/mbr/hex/mbr_nrf52_2.4.1_mbr.hex"
+          softdevice_path = "/tmp/nrf5sdk/components/softdevice/s112/hex/s112_nrf52_7.2.0_softdevice.hex"
+          mbr = IntelHex(mbr_path)
+          softdevice = IntelHex(softdevice_path)
+          # Nordic's S112 HEX already contains the MBR region at 0x00000.
+          # Verify the separately distributed MBR matches rather than merging it twice.
+          for address in mbr.addresses():
+              if address not in softdevice or softdevice[address] != mbr[address]:
+                  raise SystemExit(f"S112 HEX does not contain matching MBR data at 0x{address:05X}")
           merged = IntelHex()
-          for part in parts:
-              merged.merge(IntelHex(part), overlap="error")
+          merged.merge(softdevice, overlap="error")
+          merged.merge(IntelHex("nrf52811-m3-ble-app.hex"), overlap="error")
           if merged.minaddr() != 0:
               raise SystemExit(f"Combined image must start at 0x00000, got 0x{merged.minaddr():05X}")
           merged.write_hex_file("nrf52811-m3-ble-full.hex")
           merged.tobinfile("nrf52811-m3-ble-full.bin", pad=0xFF)
-          print("Merged MBR + S112 + application:")
+          print("Merged S112 (including verified MBR) + application:")
           print("  address range: 0x%05X..0x%05X" % (merged.minaddr(), merged.maxaddr()))
           print("  application binary: %d bytes" % os.path.getsize("nrf52811-m3-ble-app.bin"))
           print("  full raw image: %d bytes (UICR excluded)" % os.path.getsize("nrf52811-m3-ble-full.bin"))
