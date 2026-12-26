@@ -52,7 +52,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          URL="https://files.nordicsemi.com/artifactory/nRF5-SDK/external/nRF5_SDK_v17.x.x/NRF5_SDK_17.1.1_8173c8a.zip"
+          URL="https://files.nordicsemi.com/artifactory/nRF5-SDK/external/nRF5_SDK_v17.x.x/nRF5_SDK_17.1.1_8173c8a.zip"
           curl -fL --retry 3 --retry-delay 2 "$URL" -o /tmp/nrf5sdk.zip
           unzip -q /tmp/nrf5sdk.zip 'components/softdevice/s112/*' 'components/softdevice/mbr/*' -d /tmp/nrf5sdk
           test -s /tmp/nrf5sdk/components/softdevice/s112/hex/s112_nrf52_7.2.0_softdevice.hex
