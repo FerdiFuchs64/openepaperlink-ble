@@ -1,0 +1,3 @@
+[submodule "OpenEPaperLink_AP"]
+	path = OpenEPaperLink_AP
+	url = https://github.com/OpenEPaperLink/OpenEPaperLink.git
