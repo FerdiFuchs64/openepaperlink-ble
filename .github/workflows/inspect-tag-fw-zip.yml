@@ -25,7 +25,6 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: false
-
       - name: Initialize pinned tag source and its OEPL submodules
         shell: bash
         run: |
@@ -34,8 +33,6 @@ jobs:
           ROOT="$GITHUB_WORKSPACE/source/tag/Tag_FW_nRF52811/tag_fw"
           test -s "$ROOT/platformio.ini"
           echo "$ROOT" > firmware-root.txt
-          echo "Firmware root: $ROOT"
-
       - name: Verify pinned OEPL submodule dependencies
         shell: bash
         run: |
@@ -45,7 +42,6 @@ jobs:
           test -s "$REPO_ROOT/shared/oepl-proto.h"
           test -s "$REPO_ROOT/common/oepl-protocol.cpp"
           test -s "$REPO_ROOT/common/uzlib/src/uzlib.h"
-
       - name: Download official Nordic nRF5 SDK 17.1.1 and extract S112 v7.2.0
         shell: bash
         run: |
@@ -56,19 +52,16 @@ jobs:
           test -s /tmp/nrf5sdk/components/softdevice/s112/hex/s112_nrf52_7.2.0_softdevice.hex
           test -s /tmp/nrf5sdk/components/softdevice/s112/headers/ble_gap.h
           test -s /tmp/nrf5sdk/components/softdevice/mbr/hex/mbr_nrf52_2.4.1_mbr.hex
-
       - name: Apply BLE transport and S112 memory layout
         shell: bash
         run: |
           set -euo pipefail
           ROOT="$(cat firmware-root.txt)"
           python3 "$GITHUB_WORKSPACE/tag/ble_port/apply_ble_patch.py" "$ROOT" "/tmp/nrf5sdk/components/softdevice/s112"
-
       - name: Install PlatformIO and HEX conversion dependency
         run: |
           python3 -m venv /tmp/pio-venv
           /tmp/pio-venv/bin/pip install --upgrade pip platformio intelhex
-
       - name: Build BLE-only nRF52811 application
         shell: bash
         run: |
@@ -90,20 +83,22 @@ jobs:
           from intelhex import IntelHex
           import os
           parts = [
+              "/tmp/nrf5sdk/components/softdevice/mbr/hex/mbr_nrf52_2.4.1_mbr.hex",
               "/tmp/nrf5sdk/components/softdevice/s112/hex/s112_nrf52_7.2.0_softdevice.hex",
               "nrf52811-m3-ble-app.hex",
           ]
           merged = IntelHex()
           for part in parts:
               merged.merge(IntelHex(part), overlap="error")
+          if merged.minaddr() != 0:
+              raise SystemExit(f"Combined image must start at 0x00000, got 0x{merged.minaddr():05X}")
           merged.write_hex_file("nrf52811-m3-ble-full.hex")
           merged.tobinfile("nrf52811-m3-ble-full.bin", pad=0xFF)
-          print("Merged S112 + application:")
+          print("Merged MBR + S112 + application:")
           print("  address range: 0x%05X..0x%05X" % (merged.minaddr(), merged.maxaddr()))
           print("  application binary: %d bytes" % os.path.getsize("nrf52811-m3-ble-app.bin"))
           print("  full raw image: %d bytes (UICR excluded)" % os.path.getsize("nrf52811-m3-ble-full.bin"))
           PY
-
       - name: Export shared protocol source for audit
         if: always()
         shell: bash
@@ -115,7 +110,6 @@ jobs:
           cp "$ROOT/../shared/oepl-proto.h" "$GITHUB_WORKSPACE/source-audit/oepl-proto.h"
           cp "$ROOT/src/main.cpp" "$GITHUB_WORKSPACE/source-audit/main.cpp"
           cp "$ROOT/src/powermgt.cpp" "$GITHUB_WORKSPACE/source-audit/powermgt.cpp"
-
       - name: Upload BLE firmware and build evidence
         if: always()
         uses: actions/upload-artifact@v4
