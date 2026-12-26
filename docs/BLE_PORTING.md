@@ -1,0 +1,93 @@
+# SOLUM Newton M3 – BLE-only OpenEPaperLink prototype
+
+Branch: `ble-port-prototype`
+
+This branch contains a reproducible nRF52811 BLE port and a safer ESP32-S3 SWD flashing path. The original source archive and the original flash/UICR backups are left untouched.
+
+## Build status
+
+- nRF52811 application build: **successful** (GitHub Actions run [51943523057](https://github.com/FerdiFuchs64/e-ink/actions/runs/51943523057)).
+- ESP32-S3 SWD flasher build: **successful** (GitHub Actions run [51938634577](https://github.com/FerdiFuchs64/e-ink/actions/runs/51938634577)).
+- The nRF52811 ELF contains a strong `SWI2_EGU2_IRQHandler` symbol; the SoftDevice event handler is not left at the weak startup default.
+- Application is linked at `0x19000`; MBR + S112 occupy the lower region. The linker reserves RAM from `0x20002000` for the configured S112 stack/MTU. Application image is 47,440 bytes; the combined raw image is 149,840 bytes. The linked vector table points to the strong `SWI2_EGU2_IRQHandler` handler.
+- Combined raw image SHA-256: `e3455813f8cb0b37e3fbfd5da26476f762ab2ac112ebf5089af124217ca9f5b2` (UICR excluded).
+- **Not yet hardware-validated.** A successful cross-build does not prove that the tag and AP complete a real BLE session. Do not treat this as a production release.
+
+## BLE transport
+
+- Tag: BLE Peripheral using Nordic S112 7.2.0.
+- AP: BLE Central using OpenEPaperLink `ATC_BLE_OEPL`.
+- Manufacturer/company ID: `0x1337`.
+- Service UUID and characteristic UUID: `0x1337`.
+- Manufacturer data format version: 2.
+- BLE-family OEPL identity suffix: `0x1337` (the tag's internal 64-bit address is adjusted to match the AP's manufacturer-data identity).
+- M3 BWR 2.9-inch hardware type: `0x0033`.
+
+The BLE-family suffix changes the tag's OEPL identity compared with its original 802.15.4 address (whose final two bytes are zero). The AP/server will therefore see the BLE tag as a new identity; this is intentional and required by the current `ATC_BLE_OEPL` filter.
+- ATT MTU: 247; OEPL block payloads are transferred in 230-byte packets, with the existing 4 KiB block/checksum logic retained. The BLE block receive timeout is extended to 8 seconds (the original 802.15.4 timeout was only 280 ms).
+- Display drivers, SPI flash storage, and the existing power-management code are retained. The 802.15.4 radio implementation is replaced by BLE transport stubs.
+- Firmware-over-the-air updates are deliberately disabled in this first prototype. Image/data transfer is the target.
+
+The BLE app writes UART diagnostics at 115200 baud. Expected messages include:
+
+- `S112 BLE stack enabled; event IRQ active`
+- `OEPL BLE advertising started`
+- `OEPL BLE AP connected`
+- `OEPL BLE: AvailDataInfo received`
+- `OEPL BLE: request block N`
+- `OEPL BLE: block received N`
+- `OEPL BLE: transfer ACK`
+
+The AP normally connects only when an image/data update is pending. An advertisement without a connection is therefore not, by itself, a failure.
+
+## Artifacts
+
+Download the build artifacts from the linked Actions runs:
+
+- [nRF52811 BLE firmware package](https://github.com/FerdiFuchs64/e-ink/actions/runs/51943523057) – includes `nrf52811-m3-ble-full.bin`, `nrf52811-m3-ble-full.hex`, the application ELF/HEX/BIN, and source/build metadata.
+- [ESP32-S3 SWD flasher + SPIFFS UI](https://github.com/FerdiFuchs64/e-ink/actions/runs/51938634577) – includes `firmware.bin`, `bootloader.bin`, `partitions.bin`, and `spiffs.bin`.
+
+### Flash the updated ESP32-S3 SWD flasher
+
+The SWD flasher build uses the repository's 4 MiB partition layout (the board may physically have more flash). With the artifact files in one directory, flash them at these offsets:
+
+| File | Offset |
+|---|---:|
+| `bootloader.bin` | `0x0000` |
+| `partitions.bin` | `0x8000` |
+| `firmware.bin` | `0x10000` |
+| `spiffs.bin` | `0x140000` |
+
+Example:
+
+```bash
+esptool.py --chip esp32s3 --port <ESP32-S3-port> --baud 921600 write_flash \
+  0x0000 bootloader.bin \
+  0x8000 partitions.bin \
+  0x10000 firmware.bin \
+  0x140000 spiffs.bin
+```
+
+### Flash the M3 BLE image with the ESP32-S3 SWD flasher
+
+1. Connect the M3 through SWD and establish/unlock the target as usual.
+2. In the updated web UI, use **“Erase code flash only (UICR preserved)”**.
+3. Upload `nrf52811-m3-ble-full.bin` using offset `0x00000`.
+4. Reset the M3.
+5. Keep M3 TX connected to the ESP32-S3 UART RX (GPIO3) with common ground and inspect the 115200-baud diagnostics.
+6. Queue a test image in OpenEPaperLink on the BLE-only AP. The first useful milestone is seeing the AP connect and `AvailDataInfo received`; then confirm block requests/receives and the display refresh.
+
+**Do not use either button labelled “Full erase (incl. UICR)”.** The M3's UICR contains device-specific configuration. The new code-flash erase iterates only over the nRF52811 code-flash pages and leaves UICR untouched. The combined M3 image also contains no UICR records.
+
+The combined image includes the MBR/S112 image and the application. The S112 HEX supplied by Nordic already contains its matching MBR v2.4.1; it is merged only once. The existing M3 bootloader is replaced, so firmware OTA is unavailable in this prototype. The original `full_flash.bin` and `full_uicr.bin` backups remain in the repository for recovery.
+
+## Hardware validation still required
+
+**Do not flash the tag yet.** The current artifact is a successful cross-build and protocol-integration candidate, not a hardware-validated release. Flashing replaces the existing bootloader and disables OTA updates. The next validation is on the physical M3 and BLE-only AP, using the UICR-preserving SWD erase path only after the user explicitly proceeds. In particular, verify S112 startup/RAM configuration, advertising/address recognition, GATT discovery/notification subscription, AvailDataInfo, one complete 4 KiB block, and a real image refresh. The UART diagnostics are included to make failures distinguishable; no claim of successful hardware transfer is made until those checks pass.
+
+
+## Later hardware/build status (2026-12-26)
+
+- Build #75 (`afdf04d35cbfb99bb69d9d0fc0f61a6fb19995f7`, Actions run `51978880436`) was flashed to the physical Newton M3; the user confirmed that it drew an image. This is the last explicitly hardware-confirmed M3 build.
+- Build #84 (`73f787400829ad8fdff9f67ba0310c34cfd542b1`, Actions run `51987562873`) adds deferred image acknowledgement and fixed recurring retries. CI succeeded; hardware validation is pending.
+- The deferred-ACK change addresses a failure signature where the AP received an immediate transfer ACK after AvailDataInfo without a block request. The candidate now delays ACK until after display refresh and acknowledges the already-drawn version at a later check-in. Treat it as unverified until tested on the physical pair.
