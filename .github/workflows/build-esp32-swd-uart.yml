@@ -1,4 +1,4 @@
-name: Build ESP32-S3 SWD Flasher with M3 UART
+name: Export ESP32-S3 SWD UART source folder
 
 on:
   push:
@@ -7,31 +7,21 @@ on:
       - ".github/workflows/build-esp32-swd-uart.yml"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  build:
+  export-source:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Package complete unbuilt source folder
         run: |
-          cd ESP32_nRF52_SWD
-          zip -r ../ESP32-S3-SWD-M3-UART-source.zip . -x ".pio/*"
+          cd flasher/ESP32_nRF52_SWD
+          zip -r ../../ESP32-S3-SWD-M3-UART-source.zip . -x ".pio/*"
       - name: Upload source folder
         uses: actions/upload-artifact@v4
         with:
           name: ESP32-S3-SWD-M3-UART-source
           path: ESP32-S3-SWD-M3-UART-source.zip
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install PlatformIO
-        run: pip install platformio
-      - name: Build ESP32-S3 firmware
-        working-directory: ESP32_nRF52_SWD
-        run: pio run -e ESP32-S3_16MB_8R_nRF52_SWD
-      - name: Upload firmware
-        uses: actions/upload-artifact@v4
-        with:
-          name: ESP32-S3-SWD-M3-UART-GPIO3
-          path: |
-            flasher/ESP32_nRF52_SWD/.pio/build/ESP32-S3_16MB_8R_nRF52_SWD/firmware.bin
+          retention-days: 90
