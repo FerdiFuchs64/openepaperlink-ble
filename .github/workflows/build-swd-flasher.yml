@@ -1,0 +1,52 @@
+name: Build ESP32-S3 SWD flasher
+
+on:
+  push:
+    paths:
+      - 'flasher/ESP32_nRF52_SWD/**'
+      - '.github/workflows/build-swd-flasher.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: swd-flasher-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install PlatformIO
+        run: |
+          python3 -m venv /tmp/pio-venv
+          /tmp/pio-venv/bin/pip install --upgrade pip platformio
+
+      - name: Build ESP32-S3 SWD flasher
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="/tmp/pio-venv/bin:$PATH"
+          PROJECT="$GITHUB_WORKSPACE/ESP32_nRF52_SWD"
+          pio run --project-dir "$PROJECT" -e ESP32-S3_16MB_8R_nRF52_SWD
+          pio run --project-dir "$PROJECT" -e ESP32-S3_16MB_8R_nRF52_SWD -t buildfs
+          BUILD="$PROJECT/.pio/build/ESP32-S3_16MB_8R_nRF52_SWD"
+          test -s "$BUILD/firmware.bin"
+          test -s "$BUILD/partitions.bin"
+          find "$BUILD" -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
+
+      - name: Upload ESP32-S3 firmware and SPIFFS UI
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: esp32s3-swd-flasher-uicr-safe
+          path: |
+            flasher/ESP32_nRF52_SWD/.pio/build/ESP32-S3_16MB_8R_nRF52_SWD/**
+          if-no-files-found: warn
+          include-hidden-files: true
+          retention-days: 14
