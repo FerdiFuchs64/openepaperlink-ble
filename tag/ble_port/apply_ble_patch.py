@@ -140,7 +140,23 @@ if fast_diff_ble not in epd_driver_text:
     if fast_diff_anchor not in epd_driver_text:
         raise SystemExit("Could not locate M3 BWR fast-diff entry point in unissd.cpp")
     epd_driver_text = epd_driver_text.replace(fast_diff_anchor, fast_diff_ble, 1)
-    epd_driver.write_text(epd_driver_text, encoding="utf-8")
+if "BLE DIAG: EPD full refresh planes" not in epd_driver_text:
+    planes_anchor = """    if (!tag.thirdColor) {
+        c_end = 1;
+    }
+#ifdef DEBUG_EPD"""
+    planes_diag = """    if (!tag.thirdColor) {
+        c_end = 1;
+    }
+#ifdef BLE_OEPL
+    printf("BLE DIAG: EPD full refresh planes=%u thirdColor=%u controller=0x%02X\\n",
+           c_end, (unsigned)tag.thirdColor, (unsigned)epd->controllerType);
+#endif
+#ifdef DEBUG_EPD"""
+    if planes_anchor not in epd_driver_text:
+        raise SystemExit("Could not locate full-refresh BWR plane selection")
+    epd_driver_text = epd_driver_text.replace(planes_anchor, planes_diag, 1)
+epd_driver.write_text(epd_driver_text, encoding="utf-8")
 
 # Harden the shared decompressor's allocation path. BWR images keep two
 # decompression contexts alive at once; a failed cache/dictionary allocation
@@ -199,6 +215,19 @@ if setup_context_checked not in compression_text:
     if setup_context_anchor not in compression_text:
         raise SystemExit("Could not locate zlib setupContext allocation path")
     compression_text = compression_text.replace(setup_context_anchor, setup_context_checked, 1)
+# The BLE app has a smaller RAM window because S112 reserves part of the
+# nRF52811 SRAM. The 2.9-inch M3 requests only 48-byte scanlines, so a 256-byte
+# decompressed cache is sufficient and saves 1.5 KiB across the two BWR decoders.
+compression_config = tag_fw / "src" / "compression.cpp"
+compression_config_text = compression_config.read_text(encoding="utf-8")
+cache_anchor = "#define OUT_CACHE_SIZE 1024"
+cache_ble = "#ifdef BLE_OEPL\\n#define OUT_CACHE_SIZE 256\\n#else\\n#define OUT_CACHE_SIZE 1024\\n#endif"
+if cache_ble not in compression_config_text:
+    if cache_anchor not in compression_config_text:
+        raise SystemExit("Could not locate upstream OUT_CACHE_SIZE setting")
+    compression_config_text = compression_config_text.replace(cache_anchor, cache_ble, 1)
+    compression_config.write_text(compression_config_text, encoding="utf-8")
+
 compression_cpp.write_text(compression_text, encoding="utf-8")
 
 # A BWR (2bpp) compressed image needs two independent zlib streams: one for
@@ -226,7 +255,16 @@ if red_stream_checked not in drawing_text:
     if red_stream_anchor not in drawing_text:
         raise SystemExit("Could not locate second zlib stream initialization for BWR images")
     drawing_text = drawing_text.replace(red_stream_anchor, red_stream_checked, 1)
-    drawing_cpp.write_text(drawing_text, encoding="utf-8")
+if "BLE DIAG: EPD profile" not in drawing_text:
+    image_profile_anchor = """            di->addItem((uint8_t *)decomp, imgheader.width, imgheader.height);"""
+    image_profile_diag = """            printf("BLE DIAG: EPD profile thirdColor=%u controller=0x%02X image=%ux%u bpp=%u compressed=%lu\\n",
+                   (unsigned)tag.thirdColor, (unsigned)epd->controllerType,
+                   imgheader.width, imgheader.height, imgheader.bpp, (unsigned long)eih.size);
+            di->addItem((uint8_t *)decomp, imgheader.width, imgheader.height);"""
+    if image_profile_anchor not in drawing_text:
+        raise SystemExit("Could not locate image header handoff for BWR diagnostics")
+    drawing_text = drawing_text.replace(image_profile_anchor, image_profile_diag, 1)
+drawing_cpp.write_text(drawing_text, encoding="utf-8")
 
 # Install the BLE transport and radio compatibility layer into the extracted tree.
 shutil.copy2(repo / "ble_port" / "ble_oepl.cpp", tag_fw / "src" / "ble_oepl.cpp")
