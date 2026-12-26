@@ -34,7 +34,7 @@ else:
         "; Inherits the complete upstream BLE-only AP feature set; only memory layout differs.\n"
         f"{ENV_NAME}\n"
         "extends = env:BLE_ONLY_AP\n"
-        "board_build.partitions = ../../ble_ap/fh4r2/partitions_4mb.csv\n"
+        "board_build.partitions = ../../ap/fh4r2/partitions_4mb.csv\n"
         "board_build.arduino.memory_type = qio_qspi\n"
         "board_build.psram_type = qio\n"
         "board_upload.maximum_size = 2097152\n"
