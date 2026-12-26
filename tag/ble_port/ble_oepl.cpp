@@ -96,21 +96,43 @@ static void handleWrite(const ble_gatts_evt_write_t *writeEvent) {
     if (data[0] != 0) return;
     const uint8_t command = data[1];
 
-    // The AP maps CMD_DO_LEDFLASH to BLE command 21 with the original 12-byte
-    // struct ledFlash payload. Re-wrap it as the shared OEPL COMMAND_DATA
-    // record so the upstream protocol handler calls setled() and sends its
-    // normal transfer ACK; the LED format and behavior remain untouched.
-    if (command == kBleCmdSetLed && writeEvent->len == 14) {
+    // The AP sends native ATC_BLE_OEPL command IDs. Convert commands that
+    // have an equivalent in the upstream tag firmware into the original
+    // COMMAND_DATA record; common/oepl-protocol.cpp then executes the existing
+    // executeCommand() path and returns its normal OEPL transfer ACK.
+    const auto queueOeplCommand = [](uint8_t argument, const uint8_t *payload, uint8_t payloadLength) {
         memset(&receivedAvailData, 0, sizeof(receivedAvailData));
         receivedAvailData.dataType = DATATYPE_COMMAND_DATA;
-        receivedAvailData.dataTypeArgument = 4;
-        memcpy(&receivedAvailData.dataVer, data + 2, sizeof(receivedAvailData.dataVer));
-        memcpy(&receivedAvailData.dataSize, data + 10, sizeof(receivedAvailData.dataSize));
+        receivedAvailData.dataTypeArgument = argument;
+        if (payload && payloadLength) {
+            const uint8_t copyLength = payloadLength > 12 ? 12 : payloadLength;
+            memcpy(&receivedAvailData.dataVer, payload, copyLength);
+        }
         uint8_t sum = 0;
-        const uint8_t *payload = reinterpret_cast<const uint8_t *>(&receivedAvailData);
-        for (uint16_t i = 1; i < sizeof(receivedAvailData); ++i) sum = (uint8_t)(sum + payload[i]);
+        const uint8_t *record = reinterpret_cast<const uint8_t *>(&receivedAvailData);
+        for (uint16_t i = 1; i < sizeof(receivedAvailData); ++i) sum = (uint8_t)(sum + record[i]);
         receivedAvailData.checksum = sum;
         availDataReady = true;
+    };
+
+    // The original 12-byte struct ledFlash payload is preserved byte-for-byte.
+    if (command == kBleCmdSetLed && writeEvent->len == 14) {
+        queueOeplCommand(4, data + 2, 12);
+        return;
+    }
+
+    // These IDs and payloads match OpenEPaperLink_AP's get_ATC_BLE_OEPL_command().
+    // The shared OEPL command handler performs reboot, deep sleep and settings reset.
+    if (command == 23 && writeEvent->len == 2) {  // BLE_CMD_REBOOT
+        queueOeplCommand(CMD_DO_REBOOT, nullptr, 0);
+        return;
+    }
+    if (command == 20 && writeEvent->len == 2) {  // BLE_CMD_DEEPSLEEP
+        queueOeplCommand(CMD_DO_DEEPSLEEP, nullptr, 0);
+        return;
+    }
+    if (command == 10 && writeEvent->len == 4 && data[2] == 0x12 && data[3] == 0x34) {
+        queueOeplCommand(CMD_DO_RESET_SETTINGS, nullptr, 0);
         return;
     }
 
