@@ -1,0 +1,17 @@
+# PlatformIO build output
+**/.pio/
+**/.pioenvs/
+**/.piolibdeps/
+
+# Generated AP build output
+ap/fh4r2/build-output/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Editor / OS
+.vscode/
+.DS_Store
