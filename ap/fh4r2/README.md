@@ -83,3 +83,6 @@ The generated `flash_command.txt` uses `python3 -m esptool`; use the command abo
 ## M3 protocol status
 
 See the repository-root `AP_PORTING.md`. Source audit shows that the M3 prototype and upstream BLE writer use the same service/characteristic UUID, command IDs, 4 KB block size and 230-byte payload framing. Upstream documentation still lists M3 as unsupported. Real image delivery therefore remains an explicit hardware-validation milestone.
+
+
+This target is built from the pinned OpenEPaperLink_AP submodule in the root repository. In a fresh clone, run `git submodule update --init --recursive` before following the commands above.
